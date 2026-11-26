@@ -1,2 +1,5 @@
 -- Seed data for local development.
--- Migrations and seed data arrive with the database milestone.
+--
+-- The core schema and its reference rows (formats, singleton settings, sync state) are created
+-- by migrations under supabase/migrations. Add local-only fixtures here when a UI or integration
+-- flow needs them; never put real instance values or secrets in this file.
