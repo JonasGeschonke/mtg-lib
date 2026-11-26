@@ -5,7 +5,7 @@
  *   node scripts/config.mjs ensure  - copy the example when config.json is absent
  *   node scripts/config.mjs local   - write config.json from environment variables
  *
- * The generated file is gitignored. `ensure` keeps `npm start` and `npm run build`
+ * The generated file is gitignored. `ensure` keeps `bun start` and `bun run build`
  * working on a fresh clone; `local` is the normal path for local development.
  */
 import { access, copyFile, writeFile } from 'node:fs/promises';

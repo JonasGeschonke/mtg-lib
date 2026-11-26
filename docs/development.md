@@ -2,22 +2,25 @@
 
 ## Prerequisites
 
-- Node 24 and npm 12
+- [Bun](https://bun.sh) 1.3 (`bun --version`)
 - Docker, for the local Supabase stack
-- Supabase CLI 3 (`npx supabase@3 --version`), or a globally installed `supabase`
+- Supabase CLI 3 (`bunx supabase@3 --version`), or a globally installed `supabase`
+
+This project uses **Bun**, not npm. Use `bun install`, `bun run <script>`, and `bunx <command>`.
+`bun.lock` is the committed lockfile; do not add or commit a `package-lock.json`.
 
 ## First run
 
 ```bash
-npm install
+bun install
 cp .env.example .env
 ```
 
 Fill `.env` with values from the local Supabase stack:
 
 ```bash
-npx supabase@3 start
-npx supabase@3 status -o env
+bunx supabase@3 start
+bunx supabase@3 status -o env
 ```
 
 Use the printed `API_URL` and `ANON_KEY`:
@@ -31,8 +34,8 @@ PUBLIC_BASE_URL=http://localhost:4200
 Generate the runtime configuration and start the app:
 
 ```bash
-npm run config:local
-npm start
+bun run config:local
+bun start
 ```
 
 The app is at <http://localhost:4200>. Supabase Studio is at <http://localhost:54323>.
@@ -44,7 +47,7 @@ first-Administrator bootstrap command lands.
 Stop the stack with:
 
 ```bash
-npx supabase@3 stop
+bunx supabase@3 stop
 ```
 
 ## Runtime configuration
@@ -64,8 +67,8 @@ the app root:
 - `supabaseAnonKey` — the public anon key, never a service-role key.
 - `publicBaseUrl` — where the app is served; QR Label URLs are built from it.
 
-`public/config.json` is gitignored. `npm run config:ensure` copies `public/config.example.json`
-when it is missing so clean checkouts and CI can build. `npm run config:local` writes it from
+`public/config.json` is gitignored. `bun run config:ensure` copies `public/config.example.json`
+when it is missing so clean checkouts and CI can build. `bun run config:local` writes it from
 `.env`.
 
 To retarget an existing build, replace `config.json` beside `index.html` in
@@ -77,10 +80,10 @@ See `.env.example` for the variable names. Never commit real instance values or 
 ## Checks
 
 ```bash
-npm run lint
-npm run typecheck
-npm run test:ci
-npm run build
+bun run lint
+bun run typecheck
+bun run test:ci
+bun run build
 ```
 
 Production output is written to `dist/mtg-lib/browser/`. Serve it with any static file server
