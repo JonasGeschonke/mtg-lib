@@ -2,6 +2,11 @@
 
 A self-hosted library for Magic: The Gathering. Keep track of your inventory and build decks.
 
+## Package manager
+
+Use Bun 1.3 for every project task: `bun install`, `bun run <script>`, and `bunx <command>`.
+Never use npm, and never commit a `package-lock.json`. `bun.lock` is the lockfile.
+
 ## Agent skills
 
 ### Issue tracker
