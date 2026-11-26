@@ -60,6 +60,9 @@ create table public.card_faces (
   primary key (card_id, face_index)
 );
 
+comment on table public.card_faces is
+  'Per-face data for multi-face Cards so type, oracle text, and power/toughness can be searched face by face.';
+
 create table public.printings (
   id uuid primary key default gen_random_uuid(),
   scryfall_id uuid not null unique,
@@ -97,3 +100,6 @@ create table public.catalog_sync_state (
 );
 
 insert into public.catalog_sync_state (id) values (true);
+
+comment on table public.catalog_sync_state is
+  'Singleton status for the daily Scryfall bulk sync. Edge Functions write it with the service role.';

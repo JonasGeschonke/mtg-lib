@@ -32,7 +32,7 @@ create index movements_copy_created_idx on public.movements (copy_id, created_at
 create index movements_actor_idx on public.movements (actor_id);
 
 create index loans_owner_idx on public.loans (owner_id);
-create index loans_borrower_idx on public.loans (borrower_id);
+create index loans_custodian_idx on public.loans (custodian_id);
 create index loans_open_idx on public.loans (state) where state = 'active';
 
 create index decks_creator_idx on public.decks (creator_id);

@@ -56,27 +56,35 @@ comment on column public.card_copies.purchase_currency is
   'ISO 4217 code paired with purchase_price; value is raw purchase data, not a valuation.';
 
 -- Append-only audit trail. The trigger functions in the following migration create rows; clients
--- may only read this table.
+-- may only read this table. Location and display-name snapshots keep the history meaningful even
+-- if an empty Location is later deleted or a profile name changes.
 create table public.movements (
   id uuid primary key default gen_random_uuid(),
   copy_id uuid not null references public.card_copies (id) on delete restrict,
   movement_type public.movement_type not null,
   from_location_id uuid references public.locations (id) on delete set null,
+  from_location_name text,
   to_location_id uuid references public.locations (id) on delete set null,
+  to_location_name text,
   from_custodian_id uuid references public.profiles (id) on delete set null,
+  from_custodian_name text,
   to_custodian_id uuid references public.profiles (id) on delete set null,
+  to_custodian_name text,
   actor_id uuid references public.profiles (id) on delete set null,
   note text,
   created_at timestamptz not null default now()
 );
 
 comment on table public.movements is
-  'Append-only log of every Location and Custody change (ADR 0009). Rows are never updated or deleted.';
+  'Append-only log of every Location and Custody change (ADR 0009). Rows are never updated or deleted; name snapshots retain context after a Location is removed.';
+
+comment on column public.movements.from_location_name is
+  'Location name at the time of the Movement, retained if the Location row is later deleted.';
 
 create table public.loans (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references public.profiles (id) on delete restrict,
-  borrower_id uuid not null references public.profiles (id) on delete restrict,
+  custodian_id uuid not null references public.profiles (id) on delete restrict,
   state public.loan_state not null default 'active',
   loaned_at timestamptz not null default now(),
   returned_at timestamptz,
@@ -84,7 +92,7 @@ create table public.loans (
   created_by uuid not null default auth.uid() references public.profiles (id) on delete restrict,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint loans_distinct_users check (owner_id <> borrower_id),
+  constraint loans_distinct_users check (owner_id <> custodian_id),
   constraint loans_returned_at_state check (
     (state = 'active' and returned_at is null)
     or (state = 'returned' and returned_at is not null)
@@ -92,7 +100,7 @@ create table public.loans (
 );
 
 comment on table public.loans is
-  'A handover of Card Copies from their Owner to another User. Loans never chain (GLOSSARY.md).';
+  'A handover of Card Copies from their Owner to another User. Loans never chain (GLOSSARY.md); a return restores Custody in the same transaction.';
 
 create table public.loan_items (
   loan_id uuid not null references public.loans (id) on delete restrict,
@@ -100,6 +108,9 @@ create table public.loan_items (
   returned_at timestamptz,
   primary key (loan_id, copy_id)
 );
+
+comment on table public.loan_items is
+  'The Card Copies covered by one Loan. A partial unique index allows only one open Loan per copy.';
 
 -- A copy can be on at most one open Loan at a time.
 create unique index loan_items_one_open_loan_per_copy
