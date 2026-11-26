@@ -1,0 +1,130 @@
+<div class="min-h-dvh bg-background text-foreground">
+  <aside
+    class="fixed inset-y-0 start-0 z-30 hidden w-64 flex-col border-e border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex"
+  >
+    <a
+      routerLink="/dashboard"
+      class="flex h-16 items-center gap-3 border-b border-sidebar-border px-5"
+    >
+      <span
+        class="grid size-9 place-items-center rounded-lg bg-primary text-primary-foreground shadow-sm"
+      >
+        <ng-icon name="lucideLibrary" class="text-lg" />
+      </span>
+      <span class="font-semibold tracking-tight">MTG Library</span>
+    </a>
+    <div class="flex-1 overflow-y-auto p-3">
+      <app-nav-links />
+    </div>
+    <div class="border-t border-sidebar-border p-3">
+      <p class="px-3 text-xs font-medium text-sidebar-foreground/60">Signed in</p>
+      <p class="truncate px-3 text-sm" [title]="userEmail()">{{ userEmail() }}</p>
+    </div>
+  </aside>
+
+  <div class="lg:ps-64">
+    <header
+      class="sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-background/85 px-4 backdrop-blur lg:px-8"
+    >
+      <hlm-sheet side="left">
+        <button
+          hlmSheetTrigger
+          hlmBtn
+          variant="ghost"
+          size="icon"
+          class="lg:hidden"
+          aria-label="Open navigation"
+        >
+          <ng-icon name="lucideMenu" />
+        </button>
+
+        <hlm-sheet-content *hlmSheetPortal="let ctx" class="w-72 p-0">
+          <hlm-sheet-header class="border-b p-5">
+            <h2 hlmSheetTitle>MTG Library</h2>
+            <p hlmSheetDescription>Track Card Copies and build Decks.</p>
+          </hlm-sheet-header>
+          <div class="p-3">
+            <app-nav-links (navigate)="ctx.close()" />
+          </div>
+        </hlm-sheet-content>
+      </hlm-sheet>
+
+      <p class="text-sm font-medium lg:hidden">MTG Library</p>
+      <div class="ms-auto flex items-center gap-2">
+        <span class="hidden max-w-64 truncate text-xs text-muted-foreground sm:block">
+          {{ userEmail() }}
+        </span>
+
+        <button
+          hlmBtn
+          variant="ghost"
+          size="icon"
+          type="button"
+          [hlmDropdownMenuTrigger]="accountMenu"
+          aria-label="Account menu"
+        >
+          <ng-icon name="lucideCircleUser" class="text-lg" />
+          <ng-icon name="lucideChevronDown" class="hidden text-xs sm:block" />
+        </button>
+
+        <ng-template #accountMenu>
+          <div hlmDropdownMenu class="w-60">
+            <div hlmDropdownMenuLabel class="truncate">{{ userEmail() }}</div>
+            <div hlmDropdownMenuSeparator></div>
+            <button hlmDropdownMenuItem type="button" (click)="openConfigDialog()">
+              <ng-icon name="lucideSettings" />
+              Runtime configuration
+            </button>
+            <button hlmDropdownMenuItem type="button" (click)="signOut()">
+              <ng-icon name="lucideLogOut" />
+              Sign out
+            </button>
+          </div>
+        </ng-template>
+      </div>
+    </header>
+
+    <main class="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      <router-outlet />
+    </main>
+  </div>
+
+  <hlm-dialog #configDialog="hlmDialog">
+    <hlm-dialog-content *hlmDialogPortal="let ctx">
+      <hlm-dialog-header>
+        <h2 hlmDialogTitle>Runtime configuration</h2>
+        <p hlmDialogDescription>
+          This build reads its Supabase settings from <code>config.json</code> when it starts.
+          Changing that file and reloading points the same build at another Supabase project.
+        </p>
+      </hlm-dialog-header>
+
+      <div class="space-y-4 text-sm">
+        <div class="space-y-1">
+          <p class="font-medium">Supabase URL</p>
+          <code class="block break-all rounded-md bg-muted px-3 py-2 text-xs">
+            {{ config()?.supabaseUrl }}
+          </code>
+        </div>
+        <div class="space-y-1">
+          <p class="font-medium">Public base URL</p>
+          <code class="block break-all rounded-md bg-muted px-3 py-2 text-xs">
+            {{ config()?.publicBaseUrl }}
+          </code>
+        </div>
+        <div class="space-y-1">
+          <p class="font-medium">Anon key</p>
+          <p class="text-muted-foreground">Configured (never displayed)</p>
+        </div>
+      </div>
+
+      <hlm-dialog-footer>
+        <button hlmBtn variant="outline" hlmDialogClose>Close</button>
+        <button hlmBtn type="button" (click)="copyConfigSummary()">
+          <ng-icon name="lucideCopy" />
+          Copy summary
+        </button>
+      </hlm-dialog-footer>
+    </hlm-dialog-content>
+  </hlm-dialog>
+</div>

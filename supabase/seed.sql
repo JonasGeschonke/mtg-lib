@@ -1,0 +1,2 @@
+-- Seed data for local development.
+-- Migrations and seed data arrive with the database milestone.
