@@ -1,0 +1,23 @@
+<app-page-header
+  title="Dashboard"
+  description="A quick look at your Collection, Decks, and Locations."
+/>
+
+<div class="mt-6 grid gap-4 sm:grid-cols-3">
+  @for (stat of stats; track stat.label) {
+    <div hlmCard size="sm">
+      <div hlmCardHeader>
+        <p hlmCardDescription>{{ stat.label }}</p>
+        <p class="text-3xl font-semibold tracking-tight">{{ stat.value }}</p>
+      </div>
+    </div>
+  }
+</div>
+
+<div class="mt-6">
+  <app-empty-state
+    icon="lucideLibrary"
+    title="No Card Copies yet"
+    description="Your Collection will appear here once Card Copies are added. Manual entry and imports arrive in later milestones."
+  />
+</div>
