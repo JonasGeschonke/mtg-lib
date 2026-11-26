@@ -1,0 +1,3 @@
+# Imports create Card Copies and never mutate existing ones
+
+Re-importing a collection export is common, and a naive upsert would silently change conditions, locations, or ownership. Each **Import Batch** therefore stores a file fingerprint and row identity, retries skip rows already imported, and the review screen reports matching existing copies and defaults to skipping them. Imports only create **Card Copies**; merging into or updating existing copies is an explicit future workflow. Consequences: import tables retain batch and row provenance, and a corrected CSV must be handled by deleting the bad batch's copies rather than editing in place.

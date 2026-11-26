@@ -1,0 +1,3 @@
+# Deletions are non-destructive
+
+Physical cards and **Movement** history must not disappear through a cascade or a mis-tap. A **Location** cannot be deleted while it contains cards or child Locations; the UI requires moving all contents to a chosen destination first. **Card Copies** are archived rather than hard-deleted: only the **Owner** can archive, a copy on loan must be returned first, archiving unassigns it from **Deck Slots**, and its **Movement** history is retained. Consequences: there is no cascade-delete path, "delete" in the UI means archive, and archived records accumulate indefinitely.
