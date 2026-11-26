@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(50);
+select plan(52);
 
 -- Fixtures ---------------------------------------------------------------
 -- Profiles are created by the auth.users trigger from the migration.
@@ -219,6 +219,22 @@ select is(
   'creation and move are both retained in Movement history'
 );
 
+select is(
+  (select from_location_name from public.movements
+   where copy_id = '60000000-0000-4000-8000-000000000001'
+     and movement_type = 'location_change'),
+  'Binder A',
+  'a Movement snapshots the previous Location name'
+);
+
+select is(
+  (select to_location_name from public.movements
+   where copy_id = '60000000-0000-4000-8000-000000000001'
+     and movement_type = 'location_change'),
+  'Binder B',
+  'a Movement snapshots the new Location name'
+);
+
 -- Shared Deck access ----------------------------------------------------
 
 reset role;
@@ -365,7 +381,7 @@ select pg_temp.act_as('00000000-0000-4000-8000-00000000000a');
 set local role authenticated;
 
 select lives_ok(
-  $$ insert into public.loans (id, owner_id, borrower_id)
+  $$ insert into public.loans (id, owner_id, custodian_id)
      values (
        '80000000-0000-4000-8000-000000000001',
        '00000000-0000-4000-8000-00000000000a',

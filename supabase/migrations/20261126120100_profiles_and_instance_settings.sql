@@ -75,3 +75,6 @@ create table public.instance_settings (
 );
 
 insert into public.instance_settings (id) values (true);
+
+comment on table public.instance_settings is
+  'Singleton non-secret instance settings such as the instance name and public base URL for QR Labels.';

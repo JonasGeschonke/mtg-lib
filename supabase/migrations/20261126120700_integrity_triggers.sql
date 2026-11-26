@@ -15,6 +15,9 @@ begin
 end;
 $$;
 
+comment on function public.set_updated_at() is
+  'Generic updated_at trigger for tables that expose a last-modified timestamp.';
+
 -- ---------------------------------------------------------------- Locations
 
 create or replace function public.locations_validate_parent()
@@ -55,6 +58,9 @@ begin
 end;
 $$;
 
+comment on function public.locations_validate_parent() is
+  'Rejects self-parenting, cycles, and child Locations under a Deck.';
+
 create trigger locations_validate_parent
 before insert or update of parent_id on public.locations
 for each row execute function public.locations_validate_parent();
@@ -82,6 +88,9 @@ begin
 end;
 $$;
 
+comment on function public.locations_before_delete() is
+  'Guided deletion: only an empty, non-Deck Location can be removed.';
+
 create trigger locations_before_delete
 before delete on public.locations
 for each row execute function public.locations_before_delete();
@@ -102,6 +111,9 @@ begin
   return new;
 end;
 $$;
+
+comment on function public.decks_validate_insert() is
+  'Ensures a new Deck Location has no child Locations.';
 
 create trigger decks_validate_insert
 before insert on public.decks
@@ -142,6 +154,9 @@ begin
 end;
 $$;
 
+comment on function public.deck_slots_validate() is
+  'Prevents assigning archived copies, mismatched Cards, or changes to archived Decks (except unassigning).';
+
 create trigger deck_slots_validate
 before insert or update on public.deck_slots
 for each row execute function public.deck_slots_validate();
@@ -155,14 +170,14 @@ security definer
 set search_path = public
 as $$
 declare
-  active_borrower_id uuid;
+  active_custodian_id uuid;
 begin
   if new.owner_id <> old.owner_id then
     raise exception 'Card Copy ownership cannot change';
   end if;
 
-  select l.borrower_id
-  into active_borrower_id
+  select l.custodian_id
+  into active_custodian_id
   from public.loan_items li
   join public.loans l on l.id = li.loan_id
   where li.copy_id = new.id
@@ -170,18 +185,18 @@ begin
     and l.state = 'active'
   limit 1;
 
-  if active_borrower_id is not null then
+  if active_custodian_id is not null then
     if new.archived_at is not null and old.archived_at is null then
       raise exception 'a Card Copy on loan must be returned before it can be archived';
     end if;
 
-    -- Custody moves between the Owner and the borrower as part of lending or returning. The
-    -- Location may change with that custody move, but not while the borrower still holds it.
+    -- Custody moves between the Owner and the custodian as part of lending or returning. The
+    -- Location may change with that custody move, but not while the custodian still holds it.
     if new.custodian_id <> old.custodian_id
       and new.custodian_id <> new.owner_id
-      and new.custodian_id <> active_borrower_id
+      and new.custodian_id <> active_custodian_id
     then
-      raise exception 'Card Copy custody can only change between its Owner and the active Loan borrower';
+      raise exception 'Card Copy custody can only change between its Owner and the active Loan custodian';
     end if;
 
     if new.location_id <> old.location_id
@@ -203,9 +218,48 @@ begin
 end;
 $$;
 
+comment on function public.card_copies_validate_update() is
+  'Keeps ownership immutable, blocks moving or archiving copies on loan, and unassigns Deck Slots on archive.';
+
 create trigger card_copies_validate_update
 before update on public.card_copies
 for each row execute function public.card_copies_validate_update();
+
+create or replace function public.record_movement(
+  target_copy_id uuid,
+  target_movement_type public.movement_type,
+  from_location uuid,
+  to_location uuid,
+  from_custodian uuid,
+  to_custodian uuid,
+  acting_user uuid,
+  movement_note text default null
+)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  insert into public.movements (
+    copy_id, movement_type,
+    from_location_id, from_location_name,
+    to_location_id, to_location_name,
+    from_custodian_id, from_custodian_name,
+    to_custodian_id, to_custodian_name,
+    actor_id, note
+  )
+  values (
+    target_copy_id, target_movement_type,
+    from_location, (select name from public.locations where id = from_location),
+    to_location, (select name from public.locations where id = to_location),
+    from_custodian, (select display_name from public.profiles where id = from_custodian),
+    to_custodian, (select display_name from public.profiles where id = to_custodian),
+    acting_user, movement_note
+  );
+$$;
+
+comment on function public.record_movement(uuid, public.movement_type, uuid, uuid, uuid, uuid, uuid, text) is
+  'Writes one Movement with point-in-time Location and Custodian name snapshots.';
 
 create or replace function public.card_copies_record_movement()
 returns trigger
@@ -218,11 +272,8 @@ declare
   movement public.movement_type;
 begin
   if tg_op = 'INSERT' then
-    insert into public.movements (
-      copy_id, movement_type, to_location_id, to_custodian_id, actor_id
-    )
-    values (
-      new.id, 'created', new.location_id, new.custodian_id, actor
+    perform public.record_movement(
+      new.id, 'created', null, new.location_id, null, new.custodian_id, actor
     );
 
     return new;
@@ -231,13 +282,7 @@ begin
   if new.archived_at is distinct from old.archived_at then
     movement := case when new.archived_at is null then 'restored' else 'archived' end;
 
-    insert into public.movements (
-      copy_id, movement_type,
-      from_location_id, to_location_id,
-      from_custodian_id, to_custodian_id,
-      actor_id
-    )
-    values (
+    perform public.record_movement(
       new.id, movement,
       old.location_id, new.location_id,
       old.custodian_id, new.custodian_id,
@@ -256,13 +301,7 @@ begin
       movement := 'custody_change';
     end if;
 
-    insert into public.movements (
-      copy_id, movement_type,
-      from_location_id, to_location_id,
-      from_custodian_id, to_custodian_id,
-      actor_id
-    )
-    values (
+    perform public.record_movement(
       new.id, movement,
       old.location_id, new.location_id,
       old.custodian_id, new.custodian_id,
@@ -273,6 +312,9 @@ begin
   return new;
 end;
 $$;
+
+comment on function public.card_copies_record_movement() is
+  'Writes the Movement for every Card Copy creation, move, custody change, archive, and restore.';
 
 create trigger card_copies_record_movement
 after insert or update on public.card_copies
@@ -323,6 +365,9 @@ begin
 end;
 $$;
 
+comment on function public.loan_items_validate() is
+  'Only the Owner can lend a copy that is currently with them, active, and not archived.';
+
 create trigger loan_items_validate
 before insert on public.loan_items
 for each row execute function public.loan_items_validate();
@@ -337,6 +382,9 @@ begin
   raise exception '% rows are retained and cannot be deleted', tg_table_name;
 end;
 $$;
+
+comment on function public.reject_delete() is
+  'Table-level backstop for rows that must be retained even for a privileged caller.';
 
 create trigger card_copies_reject_delete
 before delete on public.card_copies
@@ -370,6 +418,9 @@ begin
   raise exception 'Movement history is append-only';
 end;
 $$;
+
+comment on function public.reject_movement_mutation() is
+  'Backstop that keeps Movement history immutable even for a privileged caller.';
 
 create trigger movements_reject_update
 before update on public.movements

@@ -84,7 +84,7 @@ to authenticated
 using (id = auth.uid())
 with check (id = auth.uid());
 
-create policy "Administrators can update profiles"
+create policy "Administrators can update profile display names"
 on public.profiles for update
 to authenticated
 using (public.is_administrator())
@@ -115,12 +115,6 @@ on public.printings for select to authenticated using (true);
 create policy "authenticated Users can read catalog sync state"
 on public.catalog_sync_state for select to authenticated using (true);
 
-create policy "Administrators can update catalog sync state"
-on public.catalog_sync_state for update
-to authenticated
-using (public.is_administrator())
-with check (public.is_administrator());
-
 -- ---------------------------------------------------------------- Locations and Collection
 
 create policy "authenticated Users can read Locations"
@@ -132,7 +126,7 @@ on public.locations for insert to authenticated with check (true);
 create policy "authenticated Users can update Locations"
 on public.locations for update to authenticated using (true) with check (true);
 
-create policy "authenticated Users can delete empty Locations"
+create policy "authenticated Users can delete Locations"
 on public.locations for delete to authenticated using (true);
 
 create policy "authenticated Users can read Card Copies"
@@ -163,8 +157,8 @@ with check (owner_id = auth.uid());
 create policy "Loan parties can update Loans"
 on public.loans for update
 to authenticated
-using (owner_id = auth.uid() or borrower_id = auth.uid())
-with check (owner_id = auth.uid() or borrower_id = auth.uid());
+using (owner_id = auth.uid() or custodian_id = auth.uid())
+with check (owner_id = auth.uid() or custodian_id = auth.uid());
 
 create policy "authenticated Users can read Loan items"
 on public.loan_items for select to authenticated using (true);
@@ -187,14 +181,14 @@ using (
   exists (
     select 1 from public.loans
     where loans.id = loan_items.loan_id
-      and (loans.owner_id = auth.uid() or loans.borrower_id = auth.uid())
+      and (loans.owner_id = auth.uid() or loans.custodian_id = auth.uid())
   )
 )
 with check (
   exists (
     select 1 from public.loans
     where loans.id = loan_items.loan_id
-      and (loans.owner_id = auth.uid() or loans.borrower_id = auth.uid())
+      and (loans.owner_id = auth.uid() or loans.custodian_id = auth.uid())
   )
 );
 
@@ -302,7 +296,7 @@ grant select, update on public.instance_settings to authenticated;
 grant select on public.cards to authenticated;
 grant select on public.card_faces to authenticated;
 grant select on public.printings to authenticated;
-grant select, update on public.catalog_sync_state to authenticated;
+grant select on public.catalog_sync_state to authenticated;
 
 grant select, insert, update, delete on public.locations to authenticated;
 
@@ -331,6 +325,7 @@ revoke all on function public.decks_validate_insert() from public, anon, authent
 revoke all on function public.deck_slots_validate() from public, anon, authenticated;
 revoke all on function public.card_copies_validate_update() from public, anon, authenticated;
 revoke all on function public.card_copies_record_movement() from public, anon, authenticated;
+revoke all on function public.record_movement(uuid, public.movement_type, uuid, uuid, uuid, uuid, uuid, text) from public, anon, authenticated;
 revoke all on function public.loan_items_validate() from public, anon, authenticated;
 revoke all on function public.reject_delete() from public, anon, authenticated;
 revoke all on function public.reject_movement_mutation() from public, anon, authenticated;

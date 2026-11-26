@@ -10,6 +10,9 @@ create table public.formats (
 insert into public.formats (code, name, sort_order)
 values ('commander', 'Commander', 0);
 
+comment on table public.formats is
+  'Supported Deck formats. Code is the deck_format enum so a Deck format cannot fall out of sync.';
+
 create table public.decks (
   id uuid primary key references public.locations (id) on delete restrict,
   format public.deck_format not null default 'commander'
@@ -40,10 +43,10 @@ create table public.deck_slots (
 );
 
 comment on table public.deck_slots is
-  'A planned Card in a Deck, optionally assigned to one specific Card Copy.';
+  'A planned Card in a Deck, optionally assigned to one specific Card Copy. Assignment must move the copy to the Deck Location and record a Movement; that transaction belongs to the deck-assignment flow.';
 
 -- One physical Card Copy can be assigned to at most one Deck Slot across all Decks.
-create unique index deck_slots_one_deck_per_copy
+create unique index deck_slots_one_assignment_per_copy
   on public.deck_slots (copy_id)
   where copy_id is not null;
 
@@ -56,3 +59,6 @@ create table public.deck_commanders (
   primary key (deck_id, position),
   unique (deck_id, card_id)
 );
+
+comment on table public.deck_commanders is
+  'Commander designations for a Deck: one Card, or two through Partner / Background, by position.';

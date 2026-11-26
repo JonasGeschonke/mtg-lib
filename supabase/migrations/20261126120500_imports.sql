@@ -22,6 +22,9 @@ create table public.import_batches (
   unique (creator_id, file_fingerprint)
 );
 
+comment on table public.import_batches is
+  'One reviewed upload of a collection file, keyed by file fingerprint so retries can resume instead of duplicating copies (ADR 0010).';
+
 create table public.import_rows (
   id uuid primary key default gen_random_uuid(),
   batch_id uuid not null references public.import_batches (id) on delete restrict,
@@ -36,3 +39,6 @@ create table public.import_rows (
   updated_at timestamptz not null default now(),
   unique (batch_id, row_number)
 );
+
+comment on table public.import_rows is
+  'Original rows and resolution state for an Import Batch, including the Card Copy created by each imported row.';
