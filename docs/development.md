@@ -77,6 +77,28 @@ self-hosted stack or Supabase Cloud (ADR 0013).
 
 See `.env.example` for the variable names. Never commit real instance values or secret keys.
 
+## Database
+
+The schema lives in `supabase/migrations/` and is applied from an empty database by:
+
+```bash
+bunx supabase@3 db reset
+```
+
+Tables, constraints, and triggers are commented inline. Row Level Security is enabled on every
+table: authenticated Users can read shared data, only a Card Copy's Owner can edit it, any User
+can edit Decks, and Administrators alone can change instance settings and roles. Catalog writes
+and account administration use the service role from Edge Functions.
+
+Database tests use pgTAP and run against the local stack:
+
+```bash
+bunx supabase@3 test db supabase/tests/database
+```
+
+The tests cover owner-only Card Copy writes, shared Deck access, archive and Movement retention,
+Loan custody changes, Location constraints, and administrator-only settings.
+
 ## Checks
 
 ```bash
