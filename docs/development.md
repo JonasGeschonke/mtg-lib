@@ -107,8 +107,8 @@ bunx supabase@3 test db supabase/tests/database
 ```
 
 The tests cover owner-only Card Copy writes, shared Deck access, archive and Movement retention,
-Loan custody changes, Location constraints, administrator-only settings, and catalog sync
-idempotency.
+Loan custody changes, Location constraints, administrator-only settings, catalog sync
+idempotency, and the catalog/Collection search filters and facets.
 
 ## Catalog sync
 
@@ -211,6 +211,23 @@ Postgres. The first request for a printing calls Scryfall; every later request i
 database. The shared client sends the required User-Agent and `Accept` headers, keeps requests to
 2 per second, and backs off on 429 instead of retrying immediately. Card images are hotlinked from
 Scryfall's CDN and never proxied or repackaged.
+
+### Catalog search
+
+The **Search** page filters the local mirror through the `search_catalog(filters jsonb)` RPC. One
+call returns a page of Cards, the filtered total, and facet counts; no Scryfall search endpoint is
+used. The `scope` filter keeps the two surfaces distinct:
+
+- `catalog` searches every Card in the mirror. `owned` optionally limits it to Cards with (or
+  without) an active Card Copy owned by the signed-in User.
+- `collection` only returns Cards with an active Card Copy owned by the signed-in User.
+
+Collection filters (`locations`, `finishes`, `conditions`, `languages`, `proxy`) apply to the
+caller's own Card Copies. A Location filter includes the whole child subtree. Catalog filters
+cover full-text name/oracle text, type line, color identity, mana value, set, rarity, Commander
+legality, keywords, and power/toughness ranges (with text matching for values such as `*`).
+Sorting supports name, mana value, color, rarity, and release date, and pagination is capped at
+100 results per page.
 
 ### Sync tests
 
