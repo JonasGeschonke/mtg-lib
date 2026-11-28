@@ -1,0 +1,472 @@
+<app-page-header
+  title="Search"
+  description="Search the local Scryfall mirror and filter it by what is in your Collection."
+>
+  <div class="inline-flex rounded-lg border border-border p-1">
+    <button
+      type="button"
+      [class]="scopeClass(filters().scope === 'catalog')"
+      (click)="setScope('catalog')"
+    >
+      Catalog
+    </button>
+    <button
+      type="button"
+      [class]="scopeClass(filters().scope === 'collection')"
+      (click)="setScope('collection')"
+    >
+      Collection
+    </button>
+  </div>
+  <button hlmBtn variant="outline" type="button" (click)="reset()">
+    <ng-icon name="lucideX" />
+    Reset filters
+  </button>
+</app-page-header>
+
+<div class="mt-6 grid items-start gap-6 lg:grid-cols-[19rem_minmax(0,1fr)]">
+  <form class="space-y-5 rounded-xl border border-border bg-card p-4" (submit)="onSubmit($event)">
+    <div class="flex items-center gap-2">
+      <ng-icon name="lucideSlidersHorizontal" class="text-muted-foreground" />
+      <h2 class="font-semibold">Filters</h2>
+    </div>
+
+    <div class="space-y-2">
+      <label hlmLabel for="search-query">Name or oracle text</label>
+      <input
+        hlmInput
+        id="search-query"
+        type="search"
+        placeholder="Lightning Bolt, deals 3 damage…"
+        [value]="filters().q"
+        (input)="setQuery($event)"
+      />
+    </div>
+
+    <div class="space-y-2">
+      <label hlmLabel for="search-type-line">Type line</label>
+      <input
+        hlmInput
+        id="search-type-line"
+        type="text"
+        placeholder="Creature, Instant…"
+        [value]="filters().typeLine"
+        (input)="setTypeLine($event)"
+      />
+    </div>
+
+    <div class="space-y-2">
+      <p class="text-sm font-medium">Color identity</p>
+      <div class="flex flex-wrap gap-1.5">
+        @for (color of colors; track color) {
+          <button
+            type="button"
+            [class]="chipClass(isSelected('colors', color))"
+            (click)="toggleColor(color)"
+          >
+            {{ color }}
+          </button>
+        }
+      </div>
+      <p class="text-xs text-muted-foreground">Cards must contain every selected color.</p>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2">
+      <div class="space-y-2">
+        <label hlmLabel for="search-mana-min">Mana value from</label>
+        <input
+          hlmInput
+          id="search-mana-min"
+          type="number"
+          min="0"
+          step="0.5"
+          [value]="filters().manaValueMin ?? ''"
+          (input)="setManaMin($event)"
+        />
+      </div>
+      <div class="space-y-2">
+        <label hlmLabel for="search-mana-max">to</label>
+        <input
+          hlmInput
+          id="search-mana-max"
+          type="number"
+          min="0"
+          step="0.5"
+          [value]="filters().manaValueMax ?? ''"
+          (input)="setManaMax($event)"
+        />
+      </div>
+    </div>
+
+    <div class="space-y-2">
+      <p class="text-sm font-medium">Rarity</p>
+      <div class="flex flex-wrap gap-1.5">
+        @for (rarity of facets().rarities; track rarity.value) {
+          <button
+            type="button"
+            [class]="chipClass(isSelected('rarities', rarity.value))"
+            (click)="toggleRarity(rarity.value)"
+          >
+            {{ rarity.value }}
+            <span class="opacity-70">{{ rarity.count }}</span>
+          </button>
+        } @empty {
+          <p class="text-xs text-muted-foreground">Run a search to see rarities.</p>
+        }
+      </div>
+    </div>
+
+    @if (facets().sets.length > 0) {
+      <div class="space-y-2">
+        <p class="text-sm font-medium">Set</p>
+        <div class="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
+          @for (set of facets().sets; track set.value) {
+            <button
+              type="button"
+              [class]="chipClass(isSelected('sets', set.value))"
+              [attr.title]="set.label"
+              (click)="toggleSet(set.value)"
+            >
+              {{ set.value }}
+              <span class="opacity-70">{{ set.count }}</span>
+            </button>
+          }
+        </div>
+      </div>
+    }
+
+    @if (facets().keywords.length > 0) {
+      <div class="space-y-2">
+        <p class="text-sm font-medium">Keywords</p>
+        <div class="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
+          @for (keyword of facets().keywords; track keyword.value) {
+            <button
+              type="button"
+              [class]="chipClass(isSelected('keywords', keyword.value))"
+              (click)="toggleKeyword(keyword.value)"
+            >
+              {{ keyword.value }}
+              <span class="opacity-70">{{ keyword.count }}</span>
+            </button>
+          }
+        </div>
+        <p class="text-xs text-muted-foreground">Multi-select matches any chosen keyword.</p>
+      </div>
+    }
+
+    <div class="space-y-2">
+      <p class="text-sm font-medium">Power / toughness</p>
+      <div class="grid grid-cols-2 gap-2">
+        <input
+          hlmInput
+          aria-label="Minimum power"
+          type="number"
+          step="0.5"
+          placeholder="Power ≥"
+          [value]="filters().powerMin ?? ''"
+          (input)="setPowerMin($event)"
+        />
+        <input
+          hlmInput
+          aria-label="Maximum power"
+          type="number"
+          step="0.5"
+          placeholder="Power ≤"
+          [value]="filters().powerMax ?? ''"
+          (input)="setPowerMax($event)"
+        />
+        <input
+          hlmInput
+          aria-label="Minimum toughness"
+          type="number"
+          step="0.5"
+          placeholder="Toughness ≥"
+          [value]="filters().toughnessMin ?? ''"
+          (input)="setToughnessMin($event)"
+        />
+        <input
+          hlmInput
+          aria-label="Maximum toughness"
+          type="number"
+          step="0.5"
+          placeholder="Toughness ≤"
+          [value]="filters().toughnessMax ?? ''"
+          (input)="setToughnessMax($event)"
+        />
+        <input
+          hlmInput
+          aria-label="Exact power text"
+          type="text"
+          placeholder="Power text, *"
+          [value]="filters().powerText"
+          (input)="setPowerText($event)"
+        />
+        <input
+          hlmInput
+          aria-label="Exact toughness text"
+          type="text"
+          placeholder="Toughness text"
+          [value]="filters().toughnessText"
+          (input)="setToughnessText($event)"
+        />
+      </div>
+      <p class="text-xs text-muted-foreground">
+        Use the text fields for values like <code>*</code> or <code>1+*</code>.
+      </p>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <hlm-checkbox
+        inputId="search-commander-legal"
+        [checked]="filters().commanderLegal"
+        (checkedChange)="setCommanderLegal($event)"
+      />
+      <label hlmLabel for="search-commander-legal">Commander legal only</label>
+    </div>
+
+    @if (filters().scope === 'catalog') {
+      <div class="space-y-2">
+        <label hlmLabel for="search-owned">Ownership</label>
+        <select
+          id="search-owned"
+          class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+          [value]="ownedValue()"
+          (change)="setOwned($event)"
+        >
+          <option value="any">Owned or unowned</option>
+          <option value="owned">Owned</option>
+          <option value="unowned">Unowned</option>
+        </select>
+      </div>
+    }
+
+    @if (filters().scope === 'collection') {
+      <div class="space-y-4 border-t border-border pt-4">
+        <h3 class="text-sm font-semibold">Collection filters</h3>
+
+        <div class="space-y-2">
+          <p class="text-sm font-medium">Finish</p>
+          <div class="flex flex-wrap gap-1.5">
+            @for (finish of finishes; track finish) {
+              <button
+                type="button"
+                [class]="chipClass(isSelected('finishes', finish))"
+                (click)="toggleFinish(finish)"
+              >
+                {{ finish }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <p class="text-sm font-medium">Condition</p>
+          <div class="flex flex-wrap gap-1.5">
+            @for (condition of conditions; track condition) {
+              <button
+                type="button"
+                [class]="chipClass(isSelected('conditions', condition))"
+                (click)="toggleCondition(condition)"
+              >
+                {{ condition }}
+              </button>
+            }
+          </div>
+        </div>
+
+        @if (facets().languages.length > 0) {
+          <div class="space-y-2">
+            <p class="text-sm font-medium">Language</p>
+            <div class="flex flex-wrap gap-1.5">
+              @for (language of facets().languages; track language.value) {
+                <button
+                  type="button"
+                  [class]="chipClass(isSelected('languages', language.value))"
+                  (click)="toggleLanguage(language.value)"
+                >
+                  {{ language.value }}
+                  <span class="opacity-70">{{ language.count }}</span>
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        <div class="space-y-2">
+          <label hlmLabel for="search-proxy">Proxy</label>
+          <select
+            id="search-proxy"
+            class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+            [value]="proxyValue()"
+            (change)="setProxy($event)"
+          >
+            <option value="any">Proxies and genuine copies</option>
+            <option value="genuine">Genuine copies</option>
+            <option value="proxy">Proxies only</option>
+          </select>
+        </div>
+
+        @if (locations().length > 0) {
+          <div class="space-y-2">
+            <p class="text-sm font-medium">Location</p>
+            <div class="flex max-h-48 flex-col gap-1 overflow-y-auto">
+              @for (location of locations(); track location.id) {
+                <div class="flex items-center gap-2">
+                  <hlm-checkbox
+                    [inputId]="'search-location-' + location.id"
+                    [checked]="isSelected('locations', location.id)"
+                    (checkedChange)="toggleLocation(location.id)"
+                  />
+                  <label hlmLabel [for]="'search-location-' + location.id">
+                    {{ location.name }}
+                  </label>
+                </div>
+              }
+            </div>
+            <p class="text-xs text-muted-foreground">Includes child Locations.</p>
+          </div>
+        }
+      </div>
+    }
+
+    <button hlmBtn type="submit" class="w-full">
+      <ng-icon name="lucideSearch" />
+      Search
+    </button>
+  </form>
+
+  <section class="min-w-0">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <p class="text-sm text-muted-foreground">
+        @if (result(); as result) {
+          {{ result.total }} {{ result.total === 1 ? 'Card' : 'Cards' }} in
+          {{ filters().scope === 'collection' ? 'your Collection' : 'the catalog' }}
+        } @else {
+          Searching the local catalog…
+        }
+      </p>
+
+      <div class="flex items-center gap-2">
+        <label class="text-sm text-muted-foreground" for="search-sort">Sort</label>
+        <select
+          id="search-sort"
+          class="h-9 rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+          [value]="filters().sort"
+          (change)="setSort($event)"
+        >
+          @for (sort of sorts; track sort.value) {
+            <option [value]="sort.value">{{ sort.label }}</option>
+          }
+        </select>
+        <select
+          aria-label="Sort direction"
+          class="h-9 rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+          [value]="filters().direction"
+          (change)="setDirection($event)"
+        >
+          <option value="asc">Ascending</option>
+          <option value="desc">Descending</option>
+        </select>
+      </div>
+    </div>
+
+    @if (loading()) {
+      <app-loading-state label="Searching the local catalog…" />
+    } @else if (errorMessage(); as message) {
+      <app-error-state
+        title="Search failed"
+        [message]="message"
+        [showRetry]="true"
+        (retry)="search()"
+      />
+    } @else if (result(); as result) {
+      @if (result.items.length === 0) {
+        <app-empty-state
+          icon="lucideSearch"
+          title="No Cards match"
+          description="Try removing a filter or searching for a different name or oracle text."
+        />
+      } @else {
+        <div class="space-y-3">
+          @for (item of result.items; track item.card.id) {
+            <article class="flex gap-4 rounded-xl border border-border bg-card p-3">
+              @if (cardImage(item); as image) {
+                <img
+                  [src]="image"
+                  [alt]="item.card.name"
+                  class="h-28 w-20 shrink-0 rounded-md object-cover"
+                  loading="lazy"
+                />
+              } @else {
+                <div
+                  class="grid h-28 w-20 shrink-0 place-items-center rounded-md bg-muted text-xs text-muted-foreground"
+                >
+                  No image
+                </div>
+              }
+
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 class="font-semibold tracking-tight">{{ item.card.name }}</h2>
+                  @if (item.card.manaCost) {
+                    <span class="text-xs text-muted-foreground">{{ item.card.manaCost }}</span>
+                  }
+                  @if (item.printing; as printing) {
+                    <span hlmBadge variant="outline">{{ printing.setCode.toUpperCase() }}</span>
+                    <span hlmBadge variant="secondary">{{ printing.rarity }}</span>
+                  }
+                  @if (item.ownedCopies > 0) {
+                    <span hlmBadge>Owned ×{{ item.ownedCopies }}</span>
+                  }
+                </div>
+
+                <p class="mt-0.5 text-sm text-muted-foreground">{{ typeLine(item) }}</p>
+
+                @if (oracleText(item); as text) {
+                  <p class="mt-1 line-clamp-2 text-sm">{{ text }}</p>
+                }
+
+                <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  @if (powerToughness(item); as pt) {
+                    <span class="font-medium text-foreground">{{ pt }}</span>
+                  }
+                  @for (keyword of item.card.keywords; track keyword) {
+                    <span hlmBadge variant="outline">{{ keyword }}</span>
+                  }
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <p class="text-sm text-muted-foreground">Page {{ result.page }} of {{ totalPages() }}</p>
+          <div class="flex gap-2">
+            <button
+              hlmBtn
+              variant="outline"
+              size="sm"
+              type="button"
+              [disabled]="result.page <= 1"
+              (click)="search(result.page - 1)"
+            >
+              <ng-icon name="lucideChevronLeft" />
+              Previous
+            </button>
+            <button
+              hlmBtn
+              variant="outline"
+              size="sm"
+              type="button"
+              [disabled]="result.page >= totalPages()"
+              (click)="search(result.page + 1)"
+            >
+              Next
+              <ng-icon name="lucideChevronRight" />
+            </button>
+          </div>
+        </div>
+      }
+    }
+  </section>
+</div>
