@@ -41,8 +41,18 @@ bun start
 The app is at <http://localhost:4200>. Supabase Studio is at <http://localhost:54323>.
 
 Local auth mirrors production: public sign-up is disabled, email confirmation is off, and no
-SMTP server is required. Create test Users in Studio under **Authentication → Users** until the
-first-Administrator bootstrap command lands.
+SMTP server is required. Create the first Administrator with the bootstrap command:
+
+```bash
+BOOTSTRAP_ADMIN_EMAIL=admin@example.com \
+BOOTSTRAP_ADMIN_PASSWORD='a long password' \
+bun run bootstrap:admin
+```
+
+That command uses `SUPABASE_SERVICE_ROLE_KEY` from `.env`. After signing in, create more Users
+from **Users** in the app; deploy the `admin-users` Edge Function first with
+`bunx supabase@3 functions deploy admin-users`. See `docs/auth.md` for self-hosted and Cloud
+settings, account management, and lockout recovery.
 
 Stop the stack with:
 

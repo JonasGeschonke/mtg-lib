@@ -4,7 +4,7 @@ import { UrlTree, provideRouter } from '@angular/router';
 import { Router } from '@angular/router';
 import { AppConfigService } from '../runtime-config/app-config.service';
 import { AuthService } from './auth.service';
-import { authGuard, guestGuard } from './auth.guard';
+import { administratorGuard, authGuard, guestGuard } from './auth.guard';
 
 const route = {} as ActivatedRouteSnapshot;
 
@@ -12,7 +12,7 @@ function state(url: string): RouterStateSnapshot {
   return { url } as RouterStateSnapshot;
 }
 
-function configure(configReady: boolean, signedIn: boolean): Router {
+function configure(configReady: boolean, signedIn: boolean, administrator = false): Router {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
@@ -22,6 +22,7 @@ function configure(configReady: boolean, signedIn: boolean): Router {
         useValue: {
           ready: () => Promise.resolve(),
           isSignedIn: () => signedIn,
+          isAdministrator: () => administrator,
         },
       },
     ],
@@ -84,5 +85,47 @@ describe('guestGuard', () => {
     const result = await TestBed.runInInjectionContext(() => guestGuard(route, state('/sign-in')));
 
     expect(router.serializeUrl(result as UrlTree)).toBe('/dashboard');
+  });
+});
+
+describe('administratorGuard', () => {
+  it('allows an Administrator through', async () => {
+    configure(true, true, true);
+
+    const result = await TestBed.runInInjectionContext(() =>
+      administratorGuard(route, state('/admin/users')),
+    );
+
+    expect(result).toBe(true);
+  });
+
+  it('sends a member to the Dashboard', async () => {
+    const router = configure(true, true, false);
+
+    const result = await TestBed.runInInjectionContext(() =>
+      administratorGuard(route, state('/admin/users')),
+    );
+
+    expect(router.serializeUrl(result as UrlTree)).toBe('/dashboard');
+  });
+
+  it('sends a signed-out User to sign-in with the attempted URL', async () => {
+    const router = configure(true, false);
+
+    const result = await TestBed.runInInjectionContext(() =>
+      administratorGuard(route, state('/admin/users')),
+    );
+
+    expect(router.serializeUrl(result as UrlTree)).toBe('/sign-in?redirectTo=%2Fadmin%2Fusers');
+  });
+
+  it('sends the User to the configuration error page when config failed', async () => {
+    const router = configure(false, true, true);
+
+    const result = await TestBed.runInInjectionContext(() =>
+      administratorGuard(route, state('/admin/users')),
+    );
+
+    expect(router.serializeUrl(result as UrlTree)).toBe('/config-error');
   });
 });

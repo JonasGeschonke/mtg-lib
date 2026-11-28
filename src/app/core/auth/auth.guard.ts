@@ -38,3 +38,24 @@ export const guestGuard: CanActivateFn = async () => {
 
   return auth.isSignedIn() ? router.parseUrl('/dashboard') : true;
 };
+
+/** Allows only an Administrator into account administration. */
+export const administratorGuard: CanActivateFn = async (_route, state) => {
+  const config = inject(AppConfigService);
+  const router = inject(Router);
+
+  if (!config.isReady()) {
+    return router.parseUrl('/config-error');
+  }
+
+  const auth = inject(AuthService);
+  await auth.ready();
+
+  if (!auth.isSignedIn()) {
+    return router.createUrlTree(['/sign-in'], {
+      queryParams: state.url === '/' ? {} : { redirectTo: state.url },
+    });
+  }
+
+  return auth.isAdministrator() ? true : router.parseUrl('/dashboard');
+};
