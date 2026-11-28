@@ -11,8 +11,19 @@ const session = {
   user: { id: 'user-1', email: 'player@example.com' },
 } as unknown as Session;
 
-function createClient() {
+function createClient(
+  profile: { role: string; display_name: string | null } = {
+    role: 'member',
+    display_name: 'Player',
+  },
+) {
+  const single = vi.fn().mockResolvedValue({ data: profile, error: null });
+  const eq = vi.fn().mockReturnValue({ single });
+  const select = vi.fn().mockReturnValue({ eq });
+  const from = vi.fn().mockReturnValue({ select });
+
   return {
+    from,
     auth: {
       getSession: vi.fn(),
       onAuthStateChange: vi.fn().mockReturnValue({
@@ -111,5 +122,36 @@ describe('AuthService', () => {
     await auth.ready();
 
     await expect(auth.signOut()).rejects.toBeInstanceOf(AuthenticationError);
+  });
+
+  it('loads the Administrator role before ready resolves', async () => {
+    const client = createClient({ role: 'administrator', display_name: 'Ada' });
+    client.auth.getSession.mockResolvedValue({ data: { session }, error: null });
+
+    const auth = configure(client);
+    await auth.ready();
+
+    expect(auth.role()).toBe('administrator');
+    expect(auth.isAdministrator()).toBe(true);
+    expect(auth.displayName()).toBe('Ada');
+  });
+
+  it('treats a missing profile as a non-administrator', async () => {
+    const client = createClient();
+    client.auth.getSession.mockResolvedValue({ data: { session }, error: null });
+    client
+      .from()
+      .select()
+      .eq()
+      .single.mockResolvedValue({
+        data: null,
+        error: { message: 'not found' },
+      });
+
+    const auth = configure(client);
+    await auth.ready();
+
+    expect(auth.isSignedIn()).toBe(true);
+    expect(auth.isAdministrator()).toBe(false);
   });
 });
