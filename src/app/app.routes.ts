@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard } from './core/auth/auth.guard';
+import { administratorGuard, authGuard, guestGuard } from './core/auth/auth.guard';
 import { AppShell } from './shared/layout/app-shell/app-shell';
 
 export const routes: Routes = [
@@ -39,6 +39,12 @@ export const routes: Routes = [
         path: 'locations',
         title: 'Locations · MTG Library',
         loadComponent: () => import('./features/locations/locations').then((m) => m.Locations),
+      },
+      {
+        path: 'admin/users',
+        title: 'Users · MTG Library',
+        canActivate: [administratorGuard],
+        loadComponent: () => import('./features/admin/users/admin-users').then((m) => m.AdminUsers),
       },
       {
         path: '**',

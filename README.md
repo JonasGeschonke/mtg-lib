@@ -41,6 +41,7 @@ CI runs these on every pull request.
 ## Documentation
 
 - `docs/development.md` — local setup, runtime configuration, project layout
+- `docs/auth.md` — email/password accounts, first-Administrator bootstrap, and account recovery
 - `docs/adr/` — architecture decisions
 - `GLOSSARY.md` — canonical domain language
 - `docs/future-work.md` — deliberately out of scope for v1

@@ -13,6 +13,7 @@
     "typecheck": "tsc -p tsconfig.app.json --noEmit && bun run typecheck:sync",
     "typecheck:sync": "tsc -p tsconfig.sync.json --noEmit",
     "sync:catalog": "bun scripts/scryfall-sync.ts",
+    "bootstrap:admin": "bun scripts/bootstrap-admin.ts",
     "config:ensure": "bun scripts/config.mjs ensure",
     "config:local": "bun scripts/config.mjs local",
     "format": "prettier --write .",
