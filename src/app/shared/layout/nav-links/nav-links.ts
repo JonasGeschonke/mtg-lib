@@ -6,6 +6,7 @@ import {
   lucideLayoutDashboard,
   lucideLibrary,
   lucideMapPin,
+  lucideSearch,
   lucideUsers,
 } from '@ng-icons/lucide';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -19,7 +20,14 @@ import { NAV_ITEMS } from '../nav-items';
   selector: 'app-nav-links',
   imports: [RouterLink, RouterLinkActive, NgIcon],
   providers: [
-    provideIcons({ lucideLayers, lucideLayoutDashboard, lucideLibrary, lucideMapPin, lucideUsers }),
+    provideIcons({
+      lucideLayers,
+      lucideLayoutDashboard,
+      lucideLibrary,
+      lucideMapPin,
+      lucideSearch,
+      lucideUsers,
+    }),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
