@@ -88,7 +88,7 @@ bunx supabase@3 db reset
 Tables, constraints, and triggers are commented inline. Row Level Security is enabled on every
 table: authenticated Users can read shared data, only a Card Copy's Owner can edit it, any User
 can edit Decks, and Administrators alone can change instance settings and roles. Catalog writes
-and account administration use the service role from Edge Functions.
+and account administration use the service role from the sync job and Edge Functions.
 
 Database tests use pgTAP and run against the local stack:
 
@@ -97,7 +97,119 @@ bunx supabase@3 test db supabase/tests/database
 ```
 
 The tests cover owner-only Card Copy writes, shared Deck access, archive and Movement retention,
-Loan custody changes, Location constraints, and administrator-only settings.
+Loan custody changes, Location constraints, administrator-only settings, and catalog sync
+idempotency.
+
+## Catalog sync
+
+The app searches a local mirror of Scryfall's `default_cards` bulk file; it never uses Scryfall's
+search API for catalog data (ADR 0003). A Bun script refreshes the mirror by streaming the gzip
+from `data.scryfall.io`, normalising one JSONL line at a time, and upserting through
+`catalog_upsert_scryfall_rows()`. It runs outside Supabase because a 118k-row stream does not fit
+an Edge Function's CPU and wall-clock limits (ADR 0014).
+
+```bash
+bun run sync:catalog                  # resolve today's bulk file and mirror it
+bun run sync:catalog --scheduled      # same, recorded as a scheduled run
+bun run sync:catalog --limit 500      # smoke run: stop after 500 lines, stay resumable
+```
+
+`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` must be set (see `.env.example`). The job is
+idempotent, so re-running it is always safe:
+
+- A success resets the checkpoint and sets `last_success_at`; the next run verifies the whole
+  file again.
+- A failure or interrupt keeps the checkpoint, and the next run resumes after the last committed
+  batch instead of starting over.
+- A new bulk file (new `source_uri`) starts from line 1.
+- A run that is still heartbeating makes a concurrent invocation exit without doing anything.
+
+Progress and the last-run log are readable through the single-row `catalog_sync_status` view
+(readable by authenticated Users) and the `catalog_sync_runs` table:
+
+```sql
+select * from public.catalog_sync_status;
+select * from public.catalog_sync_runs order by started_at desc limit 10;
+```
+
+### Scheduling
+
+Run the job once a day with whatever scheduler the host already has; no Supabase extension is
+required, which keeps self-hosted and cloud targets equivalent (ADR 0013).
+
+Self-hosted, as a cron entry (`crontab -e`), using the absolute path to `bun` and the project:
+
+```cron
+15 6 * * * cd /srv/mtg-lib && /home/mtg/.bun/bin/bun run sync:catalog --scheduled >> /var/log/mtg-lib-sync.log 2>&1
+```
+
+Self-hosted, as a systemd timer pair:
+
+```ini
+# /etc/systemd/system/mtg-lib-sync.service
+[Unit]
+Description=Mirror the Scryfall catalog
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/mtg-lib
+EnvironmentFile=/srv/mtg-lib/.env
+ExecStart=/home/mtg/.bun/bin/bun run sync:catalog --scheduled
+```
+
+```ini
+# /etc/systemd/system/mtg-lib-sync.timer
+[Unit]
+Description=Daily Scryfall catalog sync
+
+[Timer]
+OnCalendar=*-*-* 06:15:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+Enable it with `systemctl enable --now mtg-lib-sync.timer`; `Persistent=true` runs a missed sync
+after downtime.
+
+On Supabase Cloud, run the same command from any host that can reach the project (a small
+container, the operator's machine, or an external scheduler) with the cloud `SUPABASE_URL` and
+service-role key. Do not move the bulk sync into an Edge Function.
+
+### Foreign printings
+
+`default_cards` holds one printing per Card (English, or the printed language when a Card exists
+in only one language). Foreign-language printings and printings released after the last sync are
+fetched on demand by the `scryfall-printing` Edge Function:
+
+```bash
+bunx supabase@3 functions deploy scryfall-printing
+```
+
+The function requires a signed-in User's access token and answers `GET` or `POST`:
+
+```bash
+curl -s "$SUPABASE_URL/functions/v1/scryfall-printing" \
+  -H "Authorization: Bearer $USER_ACCESS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"set":"sos","collector_number":"113","lang":"ja"}'
+```
+
+It returns the stored Printing and Card, with `"cached": true` when the printing was already in
+Postgres. The first request for a printing calls Scryfall; every later request is served from the
+database. The shared client sends the required User-Agent and `Accept` headers, keeps requests to
+2 per second, and backs off on 429 instead of retrying immediately. Card images are hotlinked from
+Scryfall's CDN and never proxied or repackaged.
+
+### Sync tests
+
+```bash
+bun run test:sync        # rate limit, normalizer, JSONL resume, idempotent sync, fetch handler
+```
+
+`supabase/tests/database/catalog_sync.test.sql` proves the upsert is idempotent and that only the
+service role can write the catalog.
 
 ## Checks
 
@@ -121,6 +233,6 @@ src/app/
   shared/ui/            empty, loading, error, and page-header primitives
 libs/ui/                spartan.ng helm components (generated, vendored)
 public/                 runtime config example and static assets
-scripts/                config generation
-supabase/               local Supabase CLI configuration
+scripts/                runtime config generation and the catalog sync job
+supabase/               local Supabase config, migrations, Edge Functions, and tests
 ```
