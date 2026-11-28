@@ -1,0 +1,237 @@
+<app-page-header
+  title="Users"
+  description="Create accounts, reset passwords, and disable access. Nothing here sends email."
+>
+  <button hlmBtn type="button" (click)="openCreate()">
+    <ng-icon name="lucidePlus" />
+    New User
+  </button>
+</app-page-header>
+
+<div class="mt-6">
+  @if (loading()) {
+    <app-loading-state label="Loading Users…" />
+  } @else if (errorMessage(); as message) {
+    <app-error-state
+      title="Users could not be loaded"
+      [message]="message"
+      [showRetry]="true"
+      (retry)="load()"
+    />
+  } @else {
+    <div hlmCard class="overflow-hidden p-0">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
+            <tr>
+              <th scope="col" class="px-4 py-3 font-medium">User</th>
+              <th scope="col" class="px-4 py-3 font-medium">Role</th>
+              <th scope="col" class="px-4 py-3 font-medium">Status</th>
+              <th scope="col" class="px-4 py-3 font-medium">Last sign-in</th>
+              <th scope="col" class="px-4 py-3 text-end font-medium">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (user of users(); track user.id) {
+              <tr class="border-t border-border/70">
+                <td class="px-4 py-3">
+                  <div class="flex flex-col">
+                    <span class="font-medium">{{ user.email ?? 'No email' }}</span>
+                    @if (user.displayName) {
+                      <span class="text-xs text-muted-foreground">{{ user.displayName }}</span>
+                    }
+                  </div>
+                </td>
+                <td class="px-4 py-3">
+                  <span hlmBadge [variant]="user.role === 'administrator' ? 'default' : 'outline'">
+                    @if (user.role === 'administrator') {
+                      <ng-icon name="lucideShieldCheck" />
+                    }
+                    {{ user.role === 'administrator' ? 'Administrator' : 'Member' }}
+                  </span>
+                </td>
+                <td class="px-4 py-3">
+                  <span hlmBadge [variant]="user.disabled ? 'destructive' : 'secondary'">
+                    {{ user.disabled ? 'Disabled' : 'Active' }}
+                  </span>
+                </td>
+                <td class="px-4 py-3 text-muted-foreground">
+                  {{ user.lastSignInAt ? (user.lastSignInAt | date: 'medium') : 'Never' }}
+                </td>
+                <td class="px-4 py-3">
+                  <div class="flex flex-wrap justify-end gap-2">
+                    <button
+                      hlmBtn
+                      variant="outline"
+                      size="sm"
+                      type="button"
+                      (click)="openReset(user)"
+                    >
+                      <ng-icon name="lucideKeyRound" />
+                      Reset password
+                    </button>
+                    <button
+                      hlmBtn
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      [disabled]="busyUserId() === user.id || user.id === currentUserId()"
+                      [attr.title]="
+                        user.id === currentUserId() ? 'You cannot disable your own account' : null
+                      "
+                      (click)="toggleDisabled(user)"
+                    >
+                      @if (busyUserId() === user.id) {
+                        <hlm-spinner aria-label="Updating account" />
+                      } @else {
+                        <ng-icon [name]="user.disabled ? 'lucideUserCheck' : 'lucideUserX'" />
+                      }
+                      {{ user.disabled ? 'Enable' : 'Disable' }}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="px-4 py-8 text-center text-muted-foreground">
+                  No Users yet.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+</div>
+
+<hlm-dialog #createDialog="hlmDialog">
+  <form [formGroup]="createForm" (ngSubmit)="create()" novalidate>
+    <hlm-dialog-content *hlmDialogPortal="let ctx">
+      <hlm-dialog-header>
+        <h2 hlmDialogTitle>New User</h2>
+        <p hlmDialogDescription>
+          The account is confirmed immediately. Share the password with the User yourself; no email
+          is sent.
+        </p>
+      </hlm-dialog-header>
+
+      <div class="space-y-4 py-2">
+        @if (formError(); as message) {
+          <div hlmAlert variant="destructive">
+            <h3 hlmAlertTitle>Account not created</h3>
+            <p hlmAlertDescription>{{ message }}</p>
+          </div>
+        }
+
+        <div class="space-y-2">
+          <label hlmLabel for="new-email">Email</label>
+          <input
+            hlmInput
+            id="new-email"
+            type="email"
+            formControlName="email"
+            autocomplete="off"
+            placeholder="player@example.com"
+            [attr.aria-invalid]="
+              createForm.controls.email.touched && createForm.controls.email.invalid
+            "
+          />
+          @if (createForm.controls.email.touched && createForm.controls.email.invalid) {
+            <p class="text-xs text-destructive">Enter a valid email address.</p>
+          }
+        </div>
+
+        <div class="space-y-2">
+          <label hlmLabel for="new-display-name">Display name</label>
+          <input
+            hlmInput
+            id="new-display-name"
+            type="text"
+            formControlName="displayName"
+            autocomplete="off"
+            placeholder="Optional"
+          />
+        </div>
+
+        <div class="space-y-2">
+          <label hlmLabel for="new-password">Initial password</label>
+          <input
+            hlmInput
+            id="new-password"
+            type="password"
+            formControlName="password"
+            autocomplete="new-password"
+            [attr.aria-invalid]="
+              createForm.controls.password.touched && createForm.controls.password.invalid
+            "
+          />
+          @if (createForm.controls.password.touched && createForm.controls.password.invalid) {
+            <p class="text-xs text-destructive">Use at least {{ minPasswordLength }} characters.</p>
+          }
+        </div>
+      </div>
+
+      <hlm-dialog-footer>
+        <button hlmBtn variant="outline" type="button" hlmDialogClose>Cancel</button>
+        <button hlmBtn type="submit" [disabled]="submitting()">
+          @if (submitting()) {
+            <hlm-spinner aria-label="Creating User" />
+          }
+          {{ submitting() ? 'Creating…' : 'Create User' }}
+        </button>
+      </hlm-dialog-footer>
+    </hlm-dialog-content>
+  </form>
+</hlm-dialog>
+
+<hlm-dialog #resetDialog="hlmDialog">
+  <form [formGroup]="resetForm" (ngSubmit)="resetPassword()" novalidate>
+    <hlm-dialog-content *hlmDialogPortal="let ctx">
+      <hlm-dialog-header>
+        <h2 hlmDialogTitle>Reset password</h2>
+        <p hlmDialogDescription>
+          Set a new password for
+          <span class="font-medium text-foreground">{{ resetTarget()?.email }}</span>. Nothing is
+          emailed to them.
+        </p>
+      </hlm-dialog-header>
+
+      <div class="space-y-4 py-2">
+        @if (formError(); as message) {
+          <div hlmAlert variant="destructive">
+            <h3 hlmAlertTitle>Password not reset</h3>
+            <p hlmAlertDescription>{{ message }}</p>
+          </div>
+        }
+
+        <div class="space-y-2">
+          <label hlmLabel for="reset-password">New password</label>
+          <input
+            hlmInput
+            id="reset-password"
+            type="password"
+            formControlName="password"
+            autocomplete="new-password"
+            [attr.aria-invalid]="
+              resetForm.controls.password.touched && resetForm.controls.password.invalid
+            "
+          />
+          @if (resetForm.controls.password.touched && resetForm.controls.password.invalid) {
+            <p class="text-xs text-destructive">Use at least {{ minPasswordLength }} characters.</p>
+          }
+        </div>
+      </div>
+
+      <hlm-dialog-footer>
+        <button hlmBtn variant="outline" type="button" hlmDialogClose>Cancel</button>
+        <button hlmBtn type="submit" [disabled]="submitting()">
+          @if (submitting()) {
+            <hlm-spinner aria-label="Resetting password" />
+          }
+          {{ submitting() ? 'Saving…' : 'Reset password' }}
+        </button>
+      </hlm-dialog-footer>
+    </hlm-dialog-content>
+  </form>
+</hlm-dialog>

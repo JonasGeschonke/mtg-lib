@@ -1,7 +1,14 @@
-import { ChangeDetectionStrategy, Component, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideLayers, lucideLayoutDashboard, lucideLibrary, lucideMapPin } from '@ng-icons/lucide';
+import {
+  lucideLayers,
+  lucideLayoutDashboard,
+  lucideLibrary,
+  lucideMapPin,
+  lucideUsers,
+} from '@ng-icons/lucide';
+import { AuthService } from '../../../core/auth/auth.service';
 import { NAV_ITEMS } from '../nav-items';
 
 /**
@@ -11,11 +18,13 @@ import { NAV_ITEMS } from '../nav-items';
 @Component({
   selector: 'app-nav-links',
   imports: [RouterLink, RouterLinkActive, NgIcon],
-  providers: [provideIcons({ lucideLayers, lucideLayoutDashboard, lucideLibrary, lucideMapPin })],
+  providers: [
+    provideIcons({ lucideLayers, lucideLayoutDashboard, lucideLibrary, lucideMapPin, lucideUsers }),
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nav class="grid gap-1" aria-label="Main">
-      @for (item of items; track item.path) {
+      @for (item of items(); track item.path) {
         <a
           [routerLink]="item.path"
           routerLinkActive="bg-sidebar-accent text-sidebar-accent-foreground"
@@ -30,6 +39,10 @@ import { NAV_ITEMS } from '../nav-items';
   `,
 })
 export class NavLinks {
-  readonly items = NAV_ITEMS;
+  private readonly _auth = inject(AuthService);
+
+  readonly items = computed(() =>
+    NAV_ITEMS.filter((item) => !item.administratorOnly || this._auth.isAdministrator()),
+  );
   readonly navigate = output<void>();
 }
