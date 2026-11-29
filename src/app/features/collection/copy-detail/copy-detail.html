@@ -16,15 +16,60 @@
 } @else if (copy(); as copy) {
   <app-page-header [title]="copy.card.name" [description]="printingLabel(copy)">
     @if (isOwner()) {
-      <button hlmBtn type="button" (click)="openEdit()">
-        <ng-icon name="lucidePencil" />
-        Edit Card Copy
-      </button>
+      @if (copy.archivedAt) {
+        <button hlmBtn type="button" (click)="restore()" [disabled]="restorePending()">
+          <ng-icon name="lucideArchiveRestore" />
+          {{ restorePending() ? 'Restoring…' : 'Restore Card Copy' }}
+        </button>
+      } @else {
+        <button hlmBtn type="button" (click)="openEdit()">
+          <ng-icon name="lucidePencil" />
+          Edit Card Copy
+        </button>
+      }
     } @else {
       <span hlmBadge variant="secondary"
         >Read-only · owned by {{ copy.owner.displayName ?? 'another User' }}</span
       >
     }
+
+    <hlm-alert-dialog #archiveDialog="hlmAlertDialog">
+      @if (isOwner() && !copy.archivedAt) {
+        <button hlmBtn variant="destructive" hlmAlertDialogTrigger type="button">
+          <ng-icon name="lucideArchive" />
+          Archive
+        </button>
+      }
+
+      <hlm-alert-dialog-content *hlmAlertDialogPortal="let ctx" size="sm">
+        <hlm-alert-dialog-header>
+          <h2 hlmAlertDialogTitle>Archive {{ copy.card.name }}?</h2>
+          <p hlmAlertDialogDescription>
+            Archived Card Copies disappear from active counts and lists. Any Deck Slots it fills are
+            unassigned, and its Movement history is kept. You can restore it at any time.
+          </p>
+        </hlm-alert-dialog-header>
+        @if (copy.custodian.id !== copy.owner.id) {
+          <p class="text-sm text-muted-foreground">
+            This Card Copy is currently with
+            {{ copy.custodian.displayName ?? 'another User' }}. It must be returned to you before it
+            can be archived.
+          </p>
+        }
+        <hlm-alert-dialog-footer>
+          <button hlmAlertDialogCancel type="button">Cancel</button>
+          <button
+            hlmAlertDialogAction
+            variant="destructive"
+            type="button"
+            [disabled]="archivePending()"
+            (click)="archive()"
+          >
+            {{ archivePending() ? 'Archiving…' : 'Archive Card Copy' }}
+          </button>
+        </hlm-alert-dialog-footer>
+      </hlm-alert-dialog-content>
+    </hlm-alert-dialog>
   </app-page-header>
 
   <div class="mt-6 grid items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">

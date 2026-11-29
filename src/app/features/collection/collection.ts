@@ -139,6 +139,11 @@ export class Collection {
     void this.search();
   }
 
+  setArchived(event: Event): void {
+    this.patch({ archived: selectValue(event) === 'archived' });
+    void this.search();
+  }
+
   toggleFinish(finish: CardFinish): void {
     this.toggle('finishes', finish);
   }
@@ -163,6 +168,10 @@ export class Collection {
   proxyValue(): string {
     const proxy = this.filters().proxy;
     return proxy === true ? 'proxy' : proxy === false ? 'genuine' : 'any';
+  }
+
+  archivedValue(): string {
+    return this.filters().archived ? 'archived' : 'active';
   }
 
   locationValue(): string {

@@ -230,10 +230,11 @@ endpoint is used. The `scope` filter keeps the two surfaces distinct:
   without) an active Card Copy owned by the signed-in User.
 - `collection` only returns Cards with an active Card Copy owned by the signed-in User.
 
-Collection filters (`locations`, `finishes`, `conditions`, `languages`, `proxy`) apply to the
-caller's own Card Copies. A Location filter includes the whole child subtree. Catalog filters
-cover full-text name/oracle text, type line, color identity, mana value, set, rarity, Commander
-legality, keywords, and power/toughness ranges (with text matching for values such as `*`).
+Collection filters (`locations`, `finishes`, `conditions`, `languages`, `proxy`, `archived`) apply
+to the caller's own Card Copies. A Location filter includes the whole child subtree. Catalog
+filters cover full-text name/oracle text, type line, color identity, mana value, set, rarity,
+Commander legality, keywords, and power/toughness ranges (with text matching for values such as
+`*`).
 Sorting supports name, mana value, color, rarity, and release date, and pagination is capped at
 100 results per page.
 
@@ -248,11 +249,17 @@ the RLS policy that lets a User create only their own Card Copies.
 
 The **Collection** page lists the signed-in User's active Card Copies through
 `list_collection_copies(filters jsonb)`, with text, Location subtree, Finish, Condition, language,
-and Proxy filters. Results can be grouped by Card, Printing, or Location in the UI. The copy
-detail page reads `card_copy_detail(id)` and shows the Printing, attributes, Owner, Custodian,
-Location, purchase data, and Movement history newest first. Only the Owner sees the edit action;
-changing a Location records a Movement in the same transaction, and every new copy gets an initial
-Movement from the existing trigger.
+Proxy, and archive filters. Results can be grouped by Card, Printing, or Location in the UI. The
+copy detail page reads `card_copy_detail(id)` and shows the Printing, attributes, Owner,
+Custodian, Location, purchase data, and Movement history newest first. Only the Owner sees the edit
+action; changing a Location records a Movement in the same transaction, and every new copy gets an
+initial Movement from the existing trigger.
+
+Archiving is the only removal path for a Card Copy: there is no hard-delete UI and no cascade
+delete. Only the Owner can archive, a copy on loan must be returned first, and archiving unassigns
+any Deck Slots it filled. Archived copies disappear from active counts and the default Collection
+list but keep their records and Movement history; switch the Collection's **Archive** filter to
+**Archived Card Copies** to find them, then **Restore Card Copy** on the detail page.
 
 ### Sync tests
 
