@@ -31,6 +31,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/search/search').then((m) => m.Search),
       },
       {
+        path: 'import',
+        title: 'Import · MTG Library',
+        loadComponent: () => import('./features/import/import').then((m) => m.ImportPage),
+      },
+      {
         path: 'collection/:id',
         title: 'Card Copy · MTG Library',
         loadComponent: () =>
