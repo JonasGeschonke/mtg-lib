@@ -107,9 +107,10 @@ bunx supabase@3 test db supabase/tests/database
 ```
 
 The tests cover owner-only Card Copy writes, shared Deck access, archive and Movement retention,
-Loan custody changes, Location constraints, administrator-only settings, catalog sync
-idempotency, the catalog/Collection search filters and facets, manual Card Copy defaults, Finish
-validation, and the Collection list and copy detail functions.
+Loan custody changes, Location constraints and the Location tree roll-ups, moves and guided
+deletion, administrator-only settings, catalog sync idempotency, the catalog/Collection search
+filters and facets, manual Card Copy defaults, Finish validation, and the Collection list and copy
+detail functions.
 
 ## Catalog sync
 
@@ -260,6 +261,29 @@ delete. Only the Owner can archive, a copy on loan must be returned first, and a
 any Deck Slots it filled. Archived copies disappear from active counts and the default Collection
 list but keep their records and Movement history; switch the Collection's **Archive** filter to
 **Archived Card Copies** to find them, then **Restore Card Copy** on the detail page.
+
+### Location management
+
+The **Locations** page reads the whole tree through `list_locations()`, which returns each
+Location's optional type, direct child count, and direct/subtree Card Copy roll-ups. A Location
+can be created at the top level or inside any non-Deck Location. Decks are leaf Locations: a Deck
+row, or a Location typed as `deck`, cannot contain child Locations.
+
+The Location page reads `location_detail(id)` for breadcrumbs, direct contents, child and
+descendant Locations, and subtree totals. **Edit** renames, reclassifies, or reparents the
+Location; reparenting moves the whole subtree while contained Card Copies keep their own
+Location. **Move contents** offers two operations: move the Location's direct Card Copies and
+child Locations (their contents travel with them), or flatten every Card Copy in the whole
+subtree into a destination. Selected Card Copies in the contents table can be bulk moved, too.
+Every Card Copy move goes through the existing Movement trigger, so each affected copy gets
+exactly one Movement.
+
+Deletion is guided and non-destructive. An empty Location can be deleted directly. A non-empty
+Location requires a destination first: `delete_location(id, destination)` moves its direct Card
+Copies and child Locations there, then removes the now-empty Location. The database triggers still
+block any direct delete of a non-empty Location or a Deck, and there is no cascade delete.
+`supabase/tests/database/location_tree.test.sql` covers the tree roll-ups, breadcrumbs, subtree
+moves, bulk moves, guided deletion, the Deck leaf rule, and the one-Movement-per-copy rule.
 
 ### Sync tests
 
