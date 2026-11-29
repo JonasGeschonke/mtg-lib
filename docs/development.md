@@ -215,9 +215,12 @@ Scryfall's CDN and never proxied or repackaged.
 
 ### Catalog search
 
-The **Search** page loads a compact catalog index once per browser session (Cards, card faces, the
-set/rarity/release summary of each Card's Printings, the signed-in User's active Card Copies, and
-Locations). Filtering, sorting, facet counts, and pagination then run on the device in
+The **Search** page loads a compact catalog index (Cards, card faces, and the set/rarity/release
+summary of each Card's Printings) into IndexedDB. It asks the browser for persistent storage via
+`navigator.storage.persist()` so the catalog survives browser restarts instead of being treated as
+evictable best-effort data. The cache is keyed by the last successful catalog sync, so a new sync
+replaces it; the signed-in User's active Card Copies and Locations are refreshed each session.
+Filtering, sorting, facet counts, and pagination then run on the device in
 `src/app/core/catalog/catalog-index.ts`. The database is only asked for the details of the visible
 page through `search_catalog(filters jsonb)` with an `ids` list and `includeFacets: false`, so a
 broad query never becomes a server-side aggregation over the whole mirror. No Scryfall search
