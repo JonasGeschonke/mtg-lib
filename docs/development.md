@@ -215,9 +215,13 @@ Scryfall's CDN and never proxied or repackaged.
 
 ### Catalog search
 
-The **Search** page filters the local mirror through the `search_catalog(filters jsonb)` RPC. One
-call returns a page of Cards, the filtered total, and facet counts; no Scryfall search endpoint is
-used. The `scope` filter keeps the two surfaces distinct:
+The **Search** page loads a compact catalog index once per browser session (Cards, card faces, the
+set/rarity/release summary of each Card's Printings, the signed-in User's active Card Copies, and
+Locations). Filtering, sorting, facet counts, and pagination then run on the device in
+`src/app/core/catalog/catalog-index.ts`. The database is only asked for the details of the visible
+page through `search_catalog(filters jsonb)` with an `ids` list and `includeFacets: false`, so a
+broad query never becomes a server-side aggregation over the whole mirror. No Scryfall search
+endpoint is used. The `scope` filter keeps the two surfaces distinct:
 
 - `catalog` searches every Card in the mirror. `owned` optionally limits it to Cards with (or
   without) an active Card Copy owned by the signed-in User.
