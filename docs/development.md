@@ -108,9 +108,9 @@ bunx supabase@3 test db supabase/tests/database
 
 The tests cover owner-only Card Copy writes, shared Deck access, archive and Movement retention,
 Loan custody changes, Location constraints and the Location tree roll-ups, moves and guided
-deletion, administrator-only settings, catalog sync idempotency, the catalog/Collection search
-filters and facets, manual Card Copy defaults, Finish validation, and the Collection list and copy
-detail functions.
+deletion, the Collection import pipeline, administrator-only settings, catalog sync idempotency,
+the catalog/Collection search filters and facets, manual Card Copy defaults, Finish validation,
+and the Collection list and copy detail functions.
 
 ## Catalog sync
 
@@ -261,6 +261,50 @@ delete. Only the Owner can archive, a copy on loan must be returned first, and a
 any Deck Slots it filled. Archived copies disappear from active counts and the default Collection
 list but keep their records and Movement history; switch the Collection's **Archive** filter to
 **Archived Card Copies** to find them, then **Restore Card Copy** on the detail page.
+
+### Collection import
+
+The **Import** page seeds a Collection from a ManaBox CSV, a generic header-mapped CSV, or a
+plaintext list. Parsing and normalisation run in the browser:
+
+- ManaBox exports are detected by their headers and map Name, Set code, Set name, Collector
+  number, Scryfall ID, Foil, Condition, Language, Quantity, Purchase price/currency, and Binder
+  Name/Type.
+- Any other delimited file is shown with a header-mapping editor. Missing or wrong mappings can
+  be corrected before review.
+- Plaintext lists understand quantity prefixes (`4`, `4x`), `(SET) 123`, `[SET] 123`,
+  `[SET:123]`, and `| SET | 123` suffixes, `*F*`, `*E*`, `[Foil]`, and condition markers.
+- Finish, Condition, language, and Proxy values are normalised to the enum values stored on a
+  Card Copy. A purchase price without a currency is dropped with a warning because the schema
+  stores the pair together.
+
+Rows are expanded so each physical Card Copy is its own row. The file is fingerprinted with
+SHA-256 and staged as an **Import Batch** (`import_batches`/`import_rows`, ADR 0010). The same
+User re-uploading the same file resumes that batch instead of creating another one. The database
+resolves every row in this order:
+
+1. Scryfall ID.
+2. Set + collector number, preferring the requested language and then English.
+3. Name + set, choosing the newest Printing in the set.
+4. Name only, choosing the newest Printing.
+
+The review screen shows the resolved Card and Printing, the normalised Finish/Condition/language,
+existing Collection matches, and every unresolved row. Unresolved rows keep editable name, set,
+and collector fields; **Resolve** re-runs the lookup and stores the corrected resolution, so the
+batch can be retried later from **Recent imports**.
+
+Applying a batch creates Card Copies and never updates existing ones. Rows already imported are
+skipped, which makes retries and re-uploads safe. When ManaBox Binder Name values are present and
+**Recreate binders and folders** is on, the binder/folder chain is recreated as Locations under
+the chosen parent, reusing same-named children so a retry does not multiply Locations. Rows
+without a binder use the fallback Location selected as **Import into**. Matching copies from
+other batches are reported and skipped by default; the review can turn that off, while copies
+created by the same batch never count as matches. The apply summary reports created copies,
+already imported rows, skipped matches, unresolved rows, errors, and created Locations.
+
+`supabase/tests/database/collection_import.test.sql` covers the resolution order, staging and
+re-staging, binder recreation, Proxy and purchase-data storage, retrying without duplicates,
+manual remapping, the 1,000-row summary, and the Location guard rails.
 
 ### Location management
 
