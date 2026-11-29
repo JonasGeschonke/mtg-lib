@@ -7,6 +7,7 @@ import {
   lucideLibrary,
   lucideMapPin,
   lucideSearch,
+  lucideUpload,
   lucideUsers,
 } from '@ng-icons/lucide';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -26,6 +27,7 @@ import { NAV_ITEMS } from '../nav-items';
       lucideLibrary,
       lucideMapPin,
       lucideSearch,
+      lucideUpload,
       lucideUsers,
     }),
   ],
