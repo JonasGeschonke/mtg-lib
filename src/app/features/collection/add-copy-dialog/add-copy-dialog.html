@@ -1,6 +1,8 @@
 <hlm-dialog #dialog="hlmDialog">
-  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-xl">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-xl">
+    <!-- The form lives inside the portal: CDK moves this subtree into the overlay, so a form
+         wrapping the portal would no longer contain the submit button in the real DOM. -->
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
       <hlm-dialog-header>
         <h2 hlmDialogTitle>Add {{ targetCard()?.name }}</h2>
         <p hlmDialogDescription>
@@ -226,6 +228,6 @@
           {{ submitting() ? 'Adding…' : 'Add ' + form.controls.quantity.value + ' to Collection' }}
         </button>
       </hlm-dialog-footer>
-    </hlm-dialog-content>
-  </form>
+    </form>
+  </hlm-dialog-content>
 </hlm-dialog>

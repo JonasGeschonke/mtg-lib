@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(27);
+select plan(30);
 
 -- Fixtures ---------------------------------------------------------------
 
@@ -291,6 +291,24 @@ select is(
   (public.search_catalog('{"q":"bolt","colors":["R"]}') ->> 'total')::integer,
   1,
   'catalog facets combine in one query'
+);
+
+select is(
+  (public.search_catalog('{"colors":["C"]}') ->> 'total')::integer,
+  1,
+  'the Colorless facet value matches Cards with an empty color identity'
+);
+
+select is(
+  (public.search_catalog('{"ids":["10000000-0000-4000-8000-000000000003"]}') ->> 'total')::integer,
+  1,
+  'an ids filter limits the query to the requested Cards'
+);
+
+select is(
+  public.search_catalog('{"ids":["10000000-0000-4000-8000-000000000003"],"includeFacets":false}') -> 'facets',
+  '{}'::jsonb,
+  'includeFacets=false skips facet aggregation for a page details request'
 );
 
 -- Collection scope and filters ------------------------------------------

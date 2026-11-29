@@ -1,5 +1,6 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { SupabaseService } from '../supabase/supabase.service';
+import { CatalogIndex, IndexedCopy, buildCatalogIndex, searchCatalogIndex } from './catalog-index';
 
 export type SearchScope = 'catalog' | 'collection';
 export type SearchSort = 'name' | 'mana_value' | 'color' | 'rarity' | 'release_date';
@@ -7,7 +8,7 @@ export type SortDirection = 'asc' | 'desc';
 export type CardFinish = 'nonfoil' | 'foil' | 'etched';
 export type CardCondition = 'NM' | 'LP' | 'MP' | 'HP' | 'DMG';
 
-/** Filter state owned by the search page and sent to `search_catalog()`. */
+/** Filter state owned by the search page and evaluated by the browser catalog index. */
 export interface CatalogSearchFilters {
   readonly scope: SearchScope;
   readonly q: string;
@@ -224,24 +225,57 @@ function addNumber(body: Record<string, unknown>, key: string, value: number | n
   }
 }
 
+interface IndexBase {
+  readonly cards: Parameters<typeof buildCatalogIndex>[0];
+  readonly faces: Parameters<typeof buildCatalogIndex>[1];
+  readonly printings: Parameters<typeof buildCatalogIndex>[2];
+  readonly locations: readonly LocationOption[];
+}
+
+const INDEX_PAGE_SIZE = 1000;
+
 @Injectable({ providedIn: 'root' })
 export class CatalogSearchService {
   private readonly _client = inject(SupabaseService).client;
 
+  /** True while the browser index is being built for the first time this session. */
+  readonly preparing = signal(false);
+  readonly preparedCards = signal(0);
+
+  private _base: Promise<IndexBase> | null = null;
+  private _copies: Promise<readonly IndexedCopy[]> | null = null;
+  private _index: CatalogIndex | null = null;
+
+  /**
+   * Searches the in-memory catalog index, then asks the database only for the Card details of
+   * the visible page. Broad queries never reach the server as a filtering problem.
+   */
   async search(filters: CatalogSearchFilters): Promise<CatalogSearchResult> {
-    const { data, error } = await this._client.rpc('search_catalog', {
-      filters: toRpcFilters(filters),
-    });
+    const index = await this.ensureIndex();
+    const outcome = searchCatalogIndex(index, filters);
+    const items = await this.fetchDetails(outcome.ids);
 
-    if (error !== null) {
-      throw new Error(error.message);
-    }
+    return {
+      items,
+      total: outcome.total,
+      page: Math.max(1, Math.trunc(filters.page)),
+      pageSize: Math.min(100, Math.max(1, Math.trunc(filters.pageSize))),
+      facets: outcome.facets,
+    };
+  }
 
-    if (data === null) {
-      throw new Error('The catalog search returned no data.');
-    }
+  /** Reloads the signed-in User's active Card Copies; the catalog half of the index is kept. */
+  refreshCopies(): void {
+    this._copies = null;
+    this._index = null;
+  }
 
-    return data as CatalogSearchResult;
+  /** Drops the whole index, for example after a catalog sync completes. */
+  refresh(): void {
+    this._base = null;
+    this._copies = null;
+    this._index = null;
+    this.preparedCards.set(0);
   }
 
   async listLocations(): Promise<LocationOption[]> {
@@ -260,4 +294,257 @@ export class CatalogSearchService {
       parentId: row.parent_id as string | null,
     }));
   }
+
+  private async ensureIndex(): Promise<CatalogIndex> {
+    if (this._index !== null) return this._index;
+
+    this.preparing.set(true);
+    try {
+      this._base ??= this.loadBase().catch((error: unknown) => {
+        this._base = null;
+        throw error;
+      });
+      this._copies ??= this.loadCopies().catch((error: unknown) => {
+        this._copies = null;
+        throw error;
+      });
+
+      const [base, copies] = await Promise.all([this._base, this._copies]);
+      this._index ??= buildCatalogIndex(
+        base.cards,
+        base.faces,
+        base.printings,
+        copies,
+        base.locations,
+      );
+      return this._index;
+    } finally {
+      this.preparing.set(false);
+    }
+  }
+
+  private async loadBase(): Promise<IndexBase> {
+    const [cards, faces, printings, locations] = await Promise.all([
+      this.loadCards(),
+      this.loadFaces(),
+      this.loadPrintings(),
+      this.listLocations(),
+    ]);
+
+    return { cards, faces, printings, locations };
+  }
+
+  private async loadCards(): Promise<Parameters<typeof buildCatalogIndex>[0]> {
+    const cards: Parameters<typeof buildCatalogIndex>[0][number][] = [];
+    let cursor: string | null = null;
+
+    while (true) {
+      let query = this._client
+        .from('cards')
+        .select(
+          'id, oracle_id, name, mana_cost, mana_value, type_line, oracle_text, colors, color_identity, keywords, commander_legal, game_changer, layout, power, toughness, power_numeric, toughness_numeric, loyalty, defense',
+        )
+        .order('id')
+        .limit(INDEX_PAGE_SIZE);
+
+      if (cursor !== null) {
+        query = query.gt('id', cursor);
+      }
+
+      const { data, error } = await query;
+      if (error !== null) throw new Error(error.message);
+
+      const rows = data ?? [];
+      for (const row of rows) {
+        cards.push({
+          id: row.id as string,
+          oracleId: row.oracle_id as string,
+          name: row.name as string,
+          manaCost: row.mana_cost as string | null,
+          manaValue: numberOrNull(row.mana_value),
+          typeLine: row.type_line as string | null,
+          oracleText: row.oracle_text as string | null,
+          colors: (row.colors ?? []) as string[],
+          colorIdentity: (row.color_identity ?? []) as string[],
+          keywords: (row.keywords ?? []) as string[],
+          commanderLegal: row.commander_legal === true,
+          gameChanger: row.game_changer === true,
+          layout: row.layout as string | null,
+          power: row.power as string | null,
+          toughness: row.toughness as string | null,
+          powerNumeric: numberOrNull(row.power_numeric),
+          toughnessNumeric: numberOrNull(row.toughness_numeric),
+          loyalty: row.loyalty as string | null,
+          defense: row.defense as string | null,
+        });
+      }
+
+      this.preparedCards.set(cards.length);
+      if (rows.length < INDEX_PAGE_SIZE) break;
+      cursor = rows[rows.length - 1].id as string;
+    }
+
+    return cards;
+  }
+
+  private async loadFaces(): Promise<Parameters<typeof buildCatalogIndex>[1]> {
+    const faces: Parameters<typeof buildCatalogIndex>[1][number][] = [];
+    let offset = 0;
+
+    while (true) {
+      const { data, error } = await this._client
+        .from('card_faces')
+        .select(
+          'card_id, face_index, name, type_line, oracle_text, power, toughness, power_numeric, toughness_numeric',
+        )
+        .order('card_id')
+        .order('face_index')
+        .range(offset, offset + INDEX_PAGE_SIZE - 1);
+
+      if (error !== null) throw new Error(error.message);
+
+      const rows = data ?? [];
+      for (const row of rows) {
+        faces.push({
+          cardId: row.card_id as string,
+          faceIndex: Number(row.face_index),
+          name: row.name as string,
+          typeLine: row.type_line as string | null,
+          oracleText: row.oracle_text as string | null,
+          power: row.power as string | null,
+          toughness: row.toughness as string | null,
+          powerNumeric: numberOrNull(row.power_numeric),
+          toughnessNumeric: numberOrNull(row.toughness_numeric),
+        });
+      }
+
+      offset += rows.length;
+      if (rows.length < INDEX_PAGE_SIZE) break;
+    }
+
+    return faces;
+  }
+
+  private async loadPrintings(): Promise<Parameters<typeof buildCatalogIndex>[2]> {
+    const printings: Parameters<typeof buildCatalogIndex>[2][number][] = [];
+    let cursor: string | null = null;
+
+    while (true) {
+      let query = this._client
+        .from('printings')
+        .select('id, card_id, set_code, set_name, rarity, released_at')
+        .order('id')
+        .limit(INDEX_PAGE_SIZE);
+
+      if (cursor !== null) {
+        query = query.gt('id', cursor);
+      }
+
+      const { data, error } = await query;
+      if (error !== null) throw new Error(error.message);
+
+      const rows = data ?? [];
+      for (const row of rows) {
+        printings.push({
+          cardId: row.card_id as string,
+          setCode: row.set_code as string,
+          setName: row.set_name as string | null,
+          rarity: row.rarity as string,
+          releasedAt: row.released_at as string | null,
+        });
+      }
+
+      if (rows.length < INDEX_PAGE_SIZE) break;
+      cursor = rows[rows.length - 1].id as string;
+    }
+
+    return printings;
+  }
+
+  private async loadCopies(): Promise<readonly IndexedCopy[]> {
+    const { data: userData, error: userError } = await this._client.auth.getUser();
+    if (userError !== null) return [];
+
+    const userId = userData.user?.id;
+    if (userId === undefined) return [];
+
+    const copies: IndexedCopy[] = [];
+    let cursor: string | null = null;
+
+    while (true) {
+      let query = this._client
+        .from('card_copies')
+        .select('id, card_id, location_id, finish, condition, language, is_proxy')
+        .eq('owner_id', userId)
+        .is('archived_at', null)
+        .order('id')
+        .limit(INDEX_PAGE_SIZE);
+
+      if (cursor !== null) {
+        query = query.gt('id', cursor);
+      }
+
+      const { data, error } = await query;
+      if (error !== null) throw new Error(error.message);
+
+      const rows = data ?? [];
+      for (const row of rows) {
+        copies.push({
+          id: row.id as string,
+          cardId: row.card_id as string,
+          locationId: row.location_id as string,
+          finish: row.finish as CardFinish | null,
+          condition: row.condition as CardCondition | null,
+          language: row.language as string | null,
+          proxy: row.is_proxy === true,
+        });
+      }
+
+      if (rows.length < INDEX_PAGE_SIZE) break;
+      cursor = rows[rows.length - 1].id as string;
+    }
+
+    return copies;
+  }
+
+  /** Fetches the full display payload for a page, passing only ids to the database. */
+  private async fetchDetails(ids: readonly string[]): Promise<CatalogSearchItem[]> {
+    if (ids.length === 0) return [];
+
+    const byId = new Map<string, CatalogSearchItem>();
+    for (let start = 0; start < ids.length; start += 100) {
+      const chunk = ids.slice(start, start + 100);
+      const { data, error } = await this._client.rpc('search_catalog', {
+        filters: {
+          ids: chunk,
+          scope: 'catalog',
+          sort: 'name',
+          direction: 'asc',
+          page: 1,
+          pageSize: chunk.length,
+          includeFacets: false,
+        },
+      });
+
+      if (error !== null) throw new Error(error.message);
+      if (data === null) throw new Error('The catalog search returned no data.');
+
+      for (const item of (data as CatalogSearchResult).items) {
+        byId.set(item.card.id, item);
+      }
+    }
+
+    return ids
+      .map((id) => byId.get(id))
+      .filter((item): item is CatalogSearchItem => item !== undefined);
+  }
+}
+
+function numberOrNull(value: unknown): number | null {
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
 }
