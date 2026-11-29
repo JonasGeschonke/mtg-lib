@@ -110,6 +110,8 @@ export class Search {
   readonly filters = signal<CatalogSearchFilters>(defaultSearchFilters());
   readonly result = signal<CatalogSearchResult | null>(null);
   readonly loading = signal(true);
+  readonly preparing = this._service.preparing;
+  readonly preparedCards = this._service.preparedCards;
   readonly errorMessage = signal<string | null>(null);
   readonly locations = signal<LocationOption[]>([]);
 
@@ -189,6 +191,7 @@ export class Search {
     toast.success(
       `Added ${count} ${count === 1 ? 'Card Copy' : 'Card Copies'} to your Collection.`,
     );
+    this._service.refreshCopies();
     void this.search();
   }
 
