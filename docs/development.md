@@ -108,7 +108,8 @@ bunx supabase@3 test db supabase/tests/database
 
 The tests cover owner-only Card Copy writes, shared Deck access, archive and Movement retention,
 Loan custody changes, Location constraints, administrator-only settings, catalog sync
-idempotency, and the catalog/Collection search filters and facets.
+idempotency, the catalog/Collection search filters and facets, manual Card Copy defaults, Finish
+validation, and the Collection list and copy detail functions.
 
 ## Catalog sync
 
@@ -228,6 +229,23 @@ cover full-text name/oracle text, type line, color identity, mana value, set, ra
 legality, keywords, and power/toughness ranges (with text matching for values such as `*`).
 Sorting supports name, mana value, color, rarity, and release date, and pagination is capped at
 100 results per page.
+
+### Collection management
+
+Each physical card is its own **Card Copy**. Add copies from a catalog result with **Add copy**:
+choose the Printing, Finish, Condition, language, Location, quantity, and optional purchase
+price/currency. A genuine copy defaults to nonfoil (when the Printing offers it), NM, and the
+Printing language; the database also fills those defaults and rejects a Finish the Printing does
+not offer. Proxies store no Finish or Condition. The Owner is always the signed-in User, matching
+the RLS policy that lets a User create only their own Card Copies.
+
+The **Collection** page lists the signed-in User's active Card Copies through
+`list_collection_copies(filters jsonb)`, with text, Location subtree, Finish, Condition, language,
+and Proxy filters. Results can be grouped by Card, Printing, or Location in the UI. The copy
+detail page reads `card_copy_detail(id)` and shows the Printing, attributes, Owner, Custodian,
+Location, purchase data, and Movement history newest first. Only the Owner sees the edit action;
+changing a Location records a Movement in the same transaction, and every new copy gets an initial
+Movement from the existing trigger.
 
 ### Sync tests
 
