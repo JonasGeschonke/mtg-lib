@@ -1,0 +1,231 @@
+<hlm-dialog #dialog="hlmDialog">
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-xl">
+      <hlm-dialog-header>
+        <h2 hlmDialogTitle>Add {{ targetCard()?.name }}</h2>
+        <p hlmDialogDescription>
+          Each Card Copy is tracked separately. Adding more than one creates distinct copies, each
+          with its own initial Movement.
+        </p>
+      </hlm-dialog-header>
+
+      <div class="max-h-[70vh] space-y-5 overflow-y-auto py-2 pe-1">
+        @if (formError(); as message) {
+          <div hlmAlert variant="destructive">
+            <h3 hlmAlertTitle>Card Copy not created</h3>
+            <p hlmAlertDescription>{{ message }}</p>
+          </div>
+        }
+
+        @if (optionsError(); as message) {
+          <div hlmAlert variant="destructive">
+            <h3 hlmAlertTitle>Options could not be loaded</h3>
+            <p hlmAlertDescription>{{ message }}</p>
+          </div>
+        }
+
+        @if (loadingOptions()) {
+          <div class="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+            <hlm-spinner aria-label="Loading Printings and Locations" />
+            Loading Printings and Locations…
+          </div>
+        } @else {
+          <div class="space-y-2">
+            <label hlmLabel for="add-printing">Printing</label>
+            <select
+              id="add-printing"
+              class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+              formControlName="printingId"
+              (change)="onPrintingChange($event)"
+            >
+              @if (proxy()) {
+                <option value="">No specific Printing</option>
+              }
+              @for (printing of printings(); track printing.id) {
+                <option [value]="printing.id">
+                  {{ printing.setCode.toUpperCase() }} · #{{ printing.collectorNumber }} ·
+                  {{ printing.setName ?? printing.setCode }} ({{ printing.language }},
+                  {{ printing.rarity }}) — {{ printing.finishes.join(', ') }}
+                </option>
+              }
+            </select>
+            @if (printings().length === 0) {
+              <p class="text-xs text-muted-foreground">
+                This Card has no mirrored Printing yet. A Proxy can still be added, or fetch the
+                Printing first.
+              </p>
+            }
+          </div>
+
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="space-y-2">
+              <label hlmLabel for="add-quantity">Copies</label>
+              <input
+                hlmInput
+                id="add-quantity"
+                type="number"
+                min="1"
+                max="99"
+                formControlName="quantity"
+              />
+            </div>
+
+            <div class="space-y-2">
+              <p class="text-sm font-medium">Owner</p>
+              <div
+                class="flex h-9 items-center rounded-md border border-input bg-muted/40 px-2.5 text-sm"
+              >
+                {{ currentUserName() }}
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <hlm-checkbox
+              inputId="add-proxy"
+              [checked]="proxy()"
+              (checkedChange)="setProxy($event)"
+            />
+            <label hlmLabel for="add-proxy">Proxy (Finish and Condition do not apply)</label>
+          </div>
+
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="space-y-2">
+              <label hlmLabel for="add-finish">Finish</label>
+              <select
+                id="add-finish"
+                class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+                [class.opacity-50]="proxy()"
+                formControlName="finish"
+              >
+                @for (finish of finishOptions(); track finish) {
+                  <option [value]="finish">{{ finish }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="space-y-2">
+              <label hlmLabel for="add-condition">Condition</label>
+              <select
+                id="add-condition"
+                class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+                [class.opacity-50]="proxy()"
+                formControlName="condition"
+              >
+                @for (condition of conditions; track condition) {
+                  <option [value]="condition">{{ condition }}</option>
+                }
+              </select>
+            </div>
+          </div>
+
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="space-y-2">
+              <label hlmLabel for="add-language">Language</label>
+              <input
+                hlmInput
+                id="add-language"
+                type="text"
+                formControlName="language"
+                maxlength="8"
+                placeholder="en"
+              />
+            </div>
+
+            <div class="space-y-2">
+              <label hlmLabel for="add-location">Location</label>
+              <select
+                id="add-location"
+                class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+                formControlName="locationId"
+              >
+                @for (location of locations(); track location.id) {
+                  <option [value]="location.id">{{ location.name }}</option>
+                }
+              </select>
+              @if (form.controls.locationId.touched && form.controls.locationId.invalid) {
+                <p class="text-xs text-destructive">Choose a Location.</p>
+              }
+            </div>
+          </div>
+
+          @if (locations().length === 0) {
+            <div class="space-y-2 rounded-lg border border-dashed border-border p-3">
+              <p class="text-sm text-muted-foreground">
+                There are no Locations yet. Create one to hold this Card Copy.
+              </p>
+              <div class="flex gap-2">
+                <input
+                  hlmInput
+                  type="text"
+                  aria-label="New Location name"
+                  placeholder="Binder A"
+                  [formControl]="newLocationForm.controls.name"
+                />
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="outline"
+                  [disabled]="creatingLocation()"
+                  (click)="createLocation()"
+                >
+                  <ng-icon name="lucidePlus" />
+                  {{ creatingLocation() ? 'Creating…' : 'Create Location' }}
+                </button>
+              </div>
+            </div>
+          }
+
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="space-y-2">
+              <label hlmLabel for="add-price">Purchase price</label>
+              <input
+                hlmInput
+                id="add-price"
+                type="number"
+                min="0"
+                step="0.01"
+                formControlName="purchasePrice"
+                placeholder="Optional"
+              />
+            </div>
+
+            <div class="space-y-2">
+              <label hlmLabel for="add-currency">Currency</label>
+              <input
+                hlmInput
+                id="add-currency"
+                type="text"
+                formControlName="purchaseCurrency"
+                maxlength="3"
+                placeholder="EUR"
+                (input)="onCurrencyInput($event)"
+              />
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <label hlmLabel for="add-notes">Notes</label>
+            <textarea
+              hlmTextarea
+              id="add-notes"
+              formControlName="notes"
+              rows="2"
+              placeholder="Optional"
+            ></textarea>
+          </div>
+        }
+      </div>
+
+      <hlm-dialog-footer>
+        <button hlmBtn variant="outline" type="button" hlmDialogClose>Cancel</button>
+        <button hlmBtn type="submit" [disabled]="submitting() || loadingOptions()">
+          @if (submitting()) {
+            <hlm-spinner aria-label="Adding Card Copies" />
+          }
+          {{ submitting() ? 'Adding…' : 'Add ' + form.controls.quantity.value + ' to Collection' }}
+        </button>
+      </hlm-dialog-footer>
+    </hlm-dialog-content>
+  </form>
+</hlm-dialog>
