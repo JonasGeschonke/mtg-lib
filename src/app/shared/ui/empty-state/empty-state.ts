@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
+  lucideArchive,
   lucideBoxes,
   lucideCircleAlert,
   lucideLayers,
@@ -16,6 +17,7 @@ import { HlmEmptyImports } from '@spartan-ng/helm/empty';
   imports: [HlmEmptyImports, NgIcon],
   providers: [
     provideIcons({
+      lucideArchive,
       lucideBoxes,
       lucideCircleAlert,
       lucideLayers,
