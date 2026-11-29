@@ -75,7 +75,20 @@
       </select>
     </div>
 
-    <div class="space-y-2 sm:col-span-2">
+    <div class="space-y-2">
+      <label hlmLabel for="collection-archived">Archive</label>
+      <select
+        id="collection-archived"
+        class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+        [value]="archivedValue()"
+        (change)="setArchived($event)"
+      >
+        <option value="active">Active Card Copies</option>
+        <option value="archived">Archived Card Copies</option>
+      </select>
+    </div>
+
+    <div class="space-y-2">
       <label hlmLabel for="collection-language">Language</label>
       <input
         hlmInput
@@ -134,13 +147,21 @@
     />
   } @else if (result(); as result) {
     @if (result.items.length === 0) {
-      <app-empty-state
-        icon="lucideLibrary"
-        title="No Card Copies match"
-        description="Search the catalog to add a Card Copy, or clear the filters to see your whole Collection."
-      >
-        <a hlmBtn routerLink="/search">Search the catalog</a>
-      </app-empty-state>
+      @if (filters().archived) {
+        <app-empty-state
+          icon="lucideArchive"
+          title="No archived Card Copies match"
+          description="Archived Card Copies keep their Movement history and can be restored from their detail page."
+        />
+      } @else {
+        <app-empty-state
+          icon="lucideLibrary"
+          title="No Card Copies match"
+          description="Search the catalog to add a Card Copy, or clear the filters to see your whole Collection."
+        >
+          <a hlmBtn routerLink="/search">Search the catalog</a>
+        </app-empty-state>
+      }
     } @else {
       <div
         class="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground"
@@ -209,6 +230,9 @@
                       }
                       @if (copy.isProxy) {
                         <span hlmBadge variant="destructive">Proxy</span>
+                      }
+                      @if (copy.archivedAt) {
+                        <span hlmBadge variant="destructive">Archived</span>
                       }
                     </div>
 
