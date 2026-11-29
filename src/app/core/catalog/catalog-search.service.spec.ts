@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { SupabaseService } from '../supabase/supabase.service';
+import { CachedCatalog, CatalogCacheService } from './catalog-cache.service';
 import {
   CatalogSearchItem,
   CatalogSearchService,
@@ -60,11 +61,27 @@ interface FakeRows {
   readonly card_faces?: readonly unknown[];
   readonly printings?: readonly unknown[];
   readonly locations?: readonly unknown[];
+  readonly catalog_sync_state?: readonly unknown[];
 }
 
-function configure(client: unknown): CatalogSearchService {
+interface FakeCache {
+  readonly service: CatalogCacheService;
+  readonly read: ReturnType<typeof vi.fn>;
+  readonly write: ReturnType<typeof vi.fn>;
+}
+
+function fakeCache(cached: CachedCatalog | null = null): FakeCache {
+  const read = vi.fn().mockResolvedValue(cached);
+  const write = vi.fn().mockResolvedValue(undefined);
+  return { service: { read, write } as unknown as CatalogCacheService, read, write };
+}
+
+function configure(client: unknown, cache = fakeCache()): CatalogSearchService {
   TestBed.configureTestingModule({
-    providers: [{ provide: SupabaseService, useValue: { client } }],
+    providers: [
+      { provide: SupabaseService, useValue: { client } },
+      { provide: CatalogCacheService, useValue: cache.service },
+    ],
   });
   return TestBed.inject(CatalogSearchService);
 }
@@ -79,12 +96,16 @@ function fakeClient(rows: FakeRows, rpc: ReturnType<typeof vi.fn>): unknown {
       }
       tableChain['then'] = (resolve: (value: unknown) => unknown) =>
         resolve({ data: [...(rows[table] ?? [])], error: null });
+      tableChain['maybeSingle'] = () =>
+        Promise.resolve({ data: rows[table]?.[0] ?? null, error: null });
       return tableChain;
     },
     auth: { getUser: async () => ({ data: { user: null }, error: null }) },
     rpc,
   };
 }
+
+const SYNC_STATE = [{ last_success_at: '2026-11-29T06:15:00Z' }];
 
 describe('toRpcFilters', () => {
   it('sends only the defaults when no filter is set', () => {
@@ -149,7 +170,11 @@ describe('CatalogSearchService', () => {
       data: { items: [ITEM], total: 1, page: 1, pageSize: 1, facets: {} },
       error: null,
     });
-    const service = configure(fakeClient({ cards: [CARD_ROW] }, rpc));
+    const cache = fakeCache();
+    const service = configure(
+      fakeClient({ cards: [CARD_ROW], catalog_sync_state: SYNC_STATE }, rpc),
+      cache,
+    );
 
     const result = await service.search(defaultSearchFilters());
 
@@ -167,14 +192,73 @@ describe('CatalogSearchService', () => {
         includeFacets: false,
       },
     });
+    expect(cache.read).toHaveBeenCalledWith('2026-11-29T06:15:00Z');
+    expect(cache.write).toHaveBeenCalledWith('2026-11-29T06:15:00Z', {
+      cards: [
+        expect.objectContaining({
+          id: 'card-sol-ring',
+          name: 'Sol Ring',
+          commanderLegal: true,
+        }),
+      ],
+      faces: [],
+      printings: [],
+    });
 
     await service.search(defaultSearchFilters());
     expect(rpc).toHaveBeenCalledTimes(2);
   });
 
+  it('reuses a persisted catalog without refetching the cards', async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: { items: [ITEM], total: 1, page: 1, pageSize: 1, facets: {} },
+      error: null,
+    });
+    const cache = fakeCache({
+      cards: [
+        {
+          id: 'card-sol-ring',
+          oracleId: 'oracle-sol-ring',
+          name: 'Sol Ring',
+          manaCost: '{1}',
+          manaValue: 1,
+          typeLine: 'Artifact',
+          oracleText: '{T}: Add {C}{C}.',
+          colors: [],
+          colorIdentity: [],
+          keywords: [],
+          commanderLegal: true,
+          gameChanger: false,
+          layout: 'normal',
+          power: null,
+          toughness: null,
+          powerNumeric: null,
+          toughnessNumeric: null,
+          loyalty: null,
+          defense: null,
+        },
+      ],
+      faces: [],
+      printings: [],
+    });
+    const service = configure(
+      fakeClient({ cards: [], catalog_sync_state: SYNC_STATE }, rpc),
+      cache,
+    );
+
+    const result = await service.search(defaultSearchFilters());
+
+    expect(result.total).toBe(1);
+    expect(result.items).toEqual([ITEM]);
+    expect(cache.read).toHaveBeenCalledWith('2026-11-29T06:15:00Z');
+    expect(cache.write).not.toHaveBeenCalled();
+  });
+
   it('surfaces a database error from the details request', async () => {
     const rpc = vi.fn().mockResolvedValue({ data: null, error: { message: 'permission denied' } });
-    const service = configure(fakeClient({ cards: [CARD_ROW] }, rpc));
+    const service = configure(
+      fakeClient({ cards: [CARD_ROW], catalog_sync_state: SYNC_STATE }, rpc),
+    );
 
     await expect(service.search(defaultSearchFilters())).rejects.toThrow('permission denied');
   });
