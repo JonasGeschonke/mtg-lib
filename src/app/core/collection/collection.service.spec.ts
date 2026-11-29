@@ -20,6 +20,7 @@ function makeCopy(overrides: Partial<CollectionCopy> = {}): CollectionCopy {
     purchaseCurrency: null,
     notes: null,
     createdAt: '2026-11-29T10:00:00.000Z',
+    archivedAt: null,
     card: {
       id: 'card-1',
       oracleId: 'oracle-1',
@@ -73,6 +74,7 @@ describe('toCollectionRpcFilters', () => {
       conditions: [],
       languages: ['ja'],
       proxy: false,
+      archived: false,
     });
 
     expect(body['q']).toBe('ring');
@@ -81,6 +83,14 @@ describe('toCollectionRpcFilters', () => {
     expect(body['languages']).toEqual(['ja']);
     expect(body['proxy']).toBe(false);
     expect(body).not.toHaveProperty('conditions');
+    expect(body).not.toHaveProperty('archived');
+  });
+
+  it('asks for archived copies explicitly', () => {
+    expect(toCollectionRpcFilters({ ...defaultCollectionFilters(), archived: true })).toEqual({
+      limit: 500,
+      archived: true,
+    });
   });
 });
 
@@ -201,5 +211,27 @@ describe('CollectionService', () => {
     await expect(service.updateCopy('copy-1', { notes: 'Mine' })).rejects.toThrow(
       'Only the Owner can edit this Card Copy.',
     );
+  });
+
+  it('archives an active Card Copy through the database function', async () => {
+    const rpc = vi
+      .fn()
+      .mockResolvedValue({ data: { id: 'copy-1', archivedAt: 'now' }, error: null });
+    const service = configure({ rpc });
+
+    await service.archiveCopy('copy-1');
+
+    expect(rpc).toHaveBeenCalledWith('archive_card_copy', { target_id: 'copy-1' });
+  });
+
+  it('restores an archived Card Copy through the database function', async () => {
+    const rpc = vi
+      .fn()
+      .mockResolvedValue({ data: { id: 'copy-1', archivedAt: null }, error: null });
+    const service = configure({ rpc });
+
+    await service.restoreCopy('copy-1');
+
+    expect(rpc).toHaveBeenCalledWith('restore_card_copy', { target_id: 'copy-1' });
   });
 });

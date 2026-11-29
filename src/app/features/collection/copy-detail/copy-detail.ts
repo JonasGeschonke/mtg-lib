@@ -10,8 +10,9 @@ import {
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucidePencil } from '@ng-icons/lucide';
+import { lucideArchive, lucideArchiveRestore, lucidePencil } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
+import { HlmAlertDialog, HlmAlertDialogImports } from '@spartan-ng/helm/alert-dialog';
 import { HlmAlertImports } from '@spartan-ng/helm/alert';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -48,6 +49,7 @@ const MOVEMENT_PAGE_SIZE = 10;
     ReactiveFormsModule,
     RouterLink,
     NgIcon,
+    HlmAlertDialogImports,
     HlmAlertImports,
     HlmBadgeImports,
     HlmButtonImports,
@@ -60,7 +62,7 @@ const MOVEMENT_PAGE_SIZE = 10;
     LoadingState,
     PageHeader,
   ],
-  providers: [provideIcons({ lucidePencil })],
+  providers: [provideIcons({ lucideArchive, lucideArchiveRestore, lucidePencil })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './copy-detail.html',
 })
@@ -71,6 +73,7 @@ export class CopyDetailPage {
   private readonly _formBuilder = inject(NonNullableFormBuilder);
   private readonly _copyId = this._route.snapshot.paramMap.get('id') ?? '';
   private readonly _editDialog = viewChild.required<HlmDialog>('editDialog');
+  private readonly _archiveDialog = viewChild.required<HlmAlertDialog>('archiveDialog');
 
   readonly copy = signal<CopyDetail | null>(null);
   readonly movements = signal<MovementEntry[]>([]);
@@ -82,6 +85,8 @@ export class CopyDetailPage {
   readonly errorMessage = signal<string | null>(null);
   readonly saving = signal(false);
   readonly formError = signal<string | null>(null);
+  readonly archivePending = signal(false);
+  readonly restorePending = signal(false);
 
   readonly finishes = FINISHES;
   readonly conditions = CONDITIONS;
@@ -246,6 +251,45 @@ export class CopyDetailPage {
       );
     } finally {
       this.saving.set(false);
+    }
+  }
+
+  async archive(): Promise<void> {
+    if (this.archivePending()) return;
+
+    const copy = this.copy();
+    if (copy === null || !this.isOwner()) return;
+
+    this.archivePending.set(true);
+
+    try {
+      await this._collection.archiveCopy(copy.id);
+      this._archiveDialog().close();
+      toast.success('Card Copy archived.');
+      await this.load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The Card Copy could not be archived.');
+    } finally {
+      this.archivePending.set(false);
+    }
+  }
+
+  async restore(): Promise<void> {
+    if (this.restorePending()) return;
+
+    const copy = this.copy();
+    if (copy === null || !this.isOwner()) return;
+
+    this.restorePending.set(true);
+
+    try {
+      await this._collection.restoreCopy(copy.id);
+      toast.success('Card Copy restored.');
+      await this.load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The Card Copy could not be restored.');
+    } finally {
+      this.restorePending.set(false);
     }
   }
 

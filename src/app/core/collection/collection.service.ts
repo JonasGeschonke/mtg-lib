@@ -50,6 +50,7 @@ export interface CollectionCopy {
   readonly purchaseCurrency: string | null;
   readonly notes: string | null;
   readonly createdAt: string;
+  readonly archivedAt: string | null;
   readonly card: CollectionCard;
   readonly printing: CollectionPrinting | null;
   readonly location: LocationRef;
@@ -57,9 +58,7 @@ export interface CollectionCopy {
   readonly custodian: PersonRef;
 }
 
-export interface CopyDetail extends CollectionCopy {
-  readonly archivedAt: string | null;
-}
+export type CopyDetail = CollectionCopy;
 
 export interface CollectionResult {
   readonly items: CollectionCopy[];
@@ -77,6 +76,8 @@ export interface CollectionFilters {
   readonly languages: string[];
   /** true = Proxies only, false = genuine copies only, null = either. */
   readonly proxy: boolean | null;
+  /** false (default) = active copies only, true = archived copies only. */
+  readonly archived: boolean;
 }
 
 export interface CollectionGroup {
@@ -133,6 +134,7 @@ export function defaultCollectionFilters(): CollectionFilters {
     conditions: [],
     languages: [],
     proxy: null,
+    archived: false,
   };
 }
 
@@ -150,6 +152,7 @@ export function toCollectionRpcFilters(
   if (filters.conditions.length > 0) body['conditions'] = [...filters.conditions];
   if (filters.languages.length > 0) body['languages'] = [...filters.languages];
   if (filters.proxy !== null) body['proxy'] = filters.proxy;
+  if (filters.archived) body['archived'] = true;
 
   return body;
 }
@@ -441,6 +444,32 @@ export class CollectionService {
 
     if ((data ?? []).length === 0) {
       throw new Error('Only the Owner can edit this Card Copy.');
+    }
+  }
+
+  /** Archives a Copy, which hides it from active lists and unassigns its Deck Slots. */
+  async archiveCopy(id: string): Promise<void> {
+    const { data, error } = await this._client.rpc('archive_card_copy', { target_id: id });
+
+    if (error !== null) {
+      throw new Error(error.message);
+    }
+
+    if (data === null) {
+      throw new Error('The Card Copy could not be archived.');
+    }
+  }
+
+  /** Restores an archived Copy to active lists; its Movement history is retained. */
+  async restoreCopy(id: string): Promise<void> {
+    const { data, error } = await this._client.rpc('restore_card_copy', { target_id: id });
+
+    if (error !== null) {
+      throw new Error(error.message);
+    }
+
+    if (data === null) {
+      throw new Error('The Card Copy could not be restored.');
     }
   }
 }
