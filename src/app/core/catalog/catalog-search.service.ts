@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { SupabaseService } from '../supabase/supabase.service';
 import { CatalogIndex, IndexedCopy, buildCatalogIndex, searchCatalogIndex } from './catalog-index';
+import { CatalogCacheService } from './catalog-cache.service';
 
 export type SearchScope = 'catalog' | 'collection';
 export type SearchSort = 'name' | 'mana_value' | 'color' | 'rarity' | 'release_date';
@@ -237,6 +238,7 @@ const INDEX_PAGE_SIZE = 1000;
 @Injectable({ providedIn: 'root' })
 export class CatalogSearchService {
   private readonly _client = inject(SupabaseService).client;
+  private readonly _cache = inject(CatalogCacheService);
 
   /** True while the browser index is being built for the first time this session. */
   readonly preparing = signal(false);
@@ -245,6 +247,7 @@ export class CatalogSearchService {
   private _base: Promise<IndexBase> | null = null;
   private _copies: Promise<readonly IndexedCopy[]> | null = null;
   private _index: CatalogIndex | null = null;
+  private _refreshCatalog = false;
 
   /**
    * Searches the in-memory catalog index, then asks the database only for the Card details of
@@ -275,6 +278,7 @@ export class CatalogSearchService {
     this._base = null;
     this._copies = null;
     this._index = null;
+    this._refreshCatalog = true;
     this.preparedCards.set(0);
   }
 
@@ -324,14 +328,43 @@ export class CatalogSearchService {
   }
 
   private async loadBase(): Promise<IndexBase> {
-    const [cards, faces, printings, locations] = await Promise.all([
+    const [version, locations] = await Promise.all([this.catalogVersion(), this.listLocations()]);
+
+    if (version !== null && !this._refreshCatalog) {
+      const cached = await this._cache.read(version);
+      if (cached !== null) {
+        this.preparedCards.set(cached.cards.length);
+        return { ...cached, locations };
+      }
+    }
+
+    const [cards, faces, printings] = await Promise.all([
       this.loadCards(),
       this.loadFaces(),
       this.loadPrintings(),
-      this.listLocations(),
     ]);
+    const base: IndexBase = { cards, faces, printings, locations };
 
-    return { cards, faces, printings, locations };
+    if (version !== null) {
+      await this._cache.write(version, { cards, faces, printings });
+    }
+    this._refreshCatalog = false;
+
+    return base;
+  }
+
+  /**
+   * The daily sync timestamp is the catalog's freshness key. When it cannot be read, skip the
+   * persistent cache entirely so stale data is never preferred over the live mirror.
+   */
+  private async catalogVersion(): Promise<string | null> {
+    const { data, error } = await this._client
+      .from('catalog_sync_state')
+      .select('last_success_at')
+      .maybeSingle();
+
+    if (error !== null) return null;
+    return (data?.last_success_at as string | null | undefined) ?? 'never';
   }
 
   private async loadCards(): Promise<Parameters<typeof buildCatalogIndex>[0]> {
