@@ -1,12 +1,21 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideChevronLeft,
   lucideChevronRight,
+  lucidePlus,
   lucideSearch,
   lucideSlidersHorizontal,
   lucideX,
 } from '@ng-icons/lucide';
+import { toast } from '@spartan-ng/brain/sonner';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
@@ -31,6 +40,7 @@ import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
 import { LoadingState } from '../../shared/ui/loading-state/loading-state';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
+import { AddCopyDialog } from '../collection/add-copy-dialog/add-copy-dialog';
 
 const EMPTY_FACETS: CatalogFacets = {
   sets: [],
@@ -78,11 +88,13 @@ type ArrayFilterKey =
     ErrorState,
     LoadingState,
     PageHeader,
+    AddCopyDialog,
   ],
   providers: [
     provideIcons({
       lucideChevronLeft,
       lucideChevronRight,
+      lucidePlus,
       lucideSearch,
       lucideSlidersHorizontal,
       lucideX,
@@ -93,6 +105,7 @@ type ArrayFilterKey =
 })
 export class Search {
   private readonly _service = inject(CatalogSearchService);
+  private readonly _addCopy = viewChild.required(AddCopyDialog);
 
   readonly filters = signal<CatalogSearchFilters>(defaultSearchFilters());
   readonly result = signal<CatalogSearchResult | null>(null);
@@ -165,6 +178,17 @@ export class Search {
 
   reset(): void {
     this.filters.set(defaultSearchFilters());
+    void this.search();
+  }
+
+  openAddCopy(item: CatalogSearchItem): void {
+    void this._addCopy().open(item.card, item.printing);
+  }
+
+  onCopiesCreated(count: number): void {
+    toast.success(
+      `Added ${count} ${count === 1 ? 'Card Copy' : 'Card Copies'} to your Collection.`,
+    );
     void this.search();
   }
 

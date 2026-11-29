@@ -418,6 +418,17 @@
                   @if (item.ownedCopies > 0) {
                     <span hlmBadge>Owned ×{{ item.ownedCopies }}</span>
                   }
+                  <button
+                    hlmBtn
+                    variant="outline"
+                    size="sm"
+                    type="button"
+                    class="ms-auto"
+                    (click)="openAddCopy(item)"
+                  >
+                    <ng-icon name="lucidePlus" />
+                    Add copy
+                  </button>
                 </div>
 
                 <p class="mt-0.5 text-sm text-muted-foreground">{{ typeLine(item) }}</p>
@@ -470,3 +481,5 @@
     }
   </section>
 </div>
+
+<app-add-copy-dialog (created)="onCopiesCreated($event)" />

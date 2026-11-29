@@ -89,7 +89,7 @@ values
     '40000000-0000-4000-8000-000000000002',
     '10000000-0000-4000-8000-000000000001',
     'lea', 'Limited Edition Alpha', '270', 'en', 'rare',
-    array['nonfoil']::public.card_finish[], '1993-08-05'
+    array['nonfoil', 'foil']::public.card_finish[], '1993-08-05'
   ),
   (
     '30000000-0000-4000-8000-000000000003',

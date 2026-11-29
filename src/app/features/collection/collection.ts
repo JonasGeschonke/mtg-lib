@@ -1,21 +1,231 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideSearch, lucideX } from '@ng-icons/lucide';
+import { HlmBadgeImports } from '@spartan-ng/helm/badge';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmLabelImports } from '@spartan-ng/helm/label';
+import type {
+  CardCondition,
+  CardFinish,
+  LocationOption,
+} from '../../core/catalog/catalog-search.service';
+import {
+  CollectionCopy,
+  CollectionFilters,
+  CollectionGroupBy,
+  CollectionResult,
+  CollectionService,
+  CollectionGroup,
+  defaultCollectionFilters,
+  groupCollectionCopies,
+  printingImage,
+} from '../../core/collection/collection.service';
 import { EmptyState } from '../../shared/ui/empty-state/empty-state';
+import { ErrorState } from '../../shared/ui/error-state/error-state';
+import { LoadingState } from '../../shared/ui/loading-state/loading-state';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
+
+const FINISHES: readonly CardFinish[] = ['nonfoil', 'foil', 'etched'];
+const CONDITIONS: readonly CardCondition[] = ['NM', 'LP', 'MP', 'HP', 'DMG'];
+const GROUP_BY: readonly { value: CollectionGroupBy; label: string }[] = [
+  { value: 'card', label: 'Card' },
+  { value: 'printing', label: 'Printing' },
+  { value: 'location', label: 'Location' },
+];
 
 @Component({
   selector: 'app-collection',
-  imports: [EmptyState, PageHeader],
+  imports: [
+    RouterLink,
+    NgIcon,
+    HlmBadgeImports,
+    HlmButtonImports,
+    HlmInputImports,
+    HlmLabelImports,
+    EmptyState,
+    ErrorState,
+    LoadingState,
+    PageHeader,
+  ],
+  providers: [provideIcons({ lucideSearch, lucideX })],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <app-page-header title="Collection" description="Card Copies you own, wherever they are." />
-
-    <div class="mt-6">
-      <app-empty-state
-        icon="lucideBoxes"
-        title="Your Collection is empty"
-        description="Card entry, imports, and filtering will build out this page in later milestones."
-      />
-    </div>
-  `,
+  templateUrl: './collection.html',
 })
-export class Collection {}
+export class Collection {
+  private readonly _collection = inject(CollectionService);
+
+  readonly filters = signal<CollectionFilters>(defaultCollectionFilters());
+  readonly groupBy = signal<CollectionGroupBy>('card');
+  readonly result = signal<CollectionResult | null>(null);
+  readonly loading = signal(true);
+  readonly errorMessage = signal<string | null>(null);
+  readonly locations = signal<LocationOption[]>([]);
+
+  readonly finishes = FINISHES;
+  readonly conditions = CONDITIONS;
+  readonly groupByOptions = GROUP_BY;
+
+  readonly groups = computed<CollectionGroup[]>(() =>
+    groupCollectionCopies(this.result()?.items ?? [], this.groupBy()),
+  );
+
+  readonly distinctCards = computed(() => {
+    const items = this.result()?.items ?? [];
+    return new Set(items.map((item) => item.card.id)).size;
+  });
+
+  private _requestId = 0;
+
+  constructor() {
+    void this.loadLocations();
+    void this.search();
+  }
+
+  private async loadLocations(): Promise<void> {
+    try {
+      this.locations.set(await this._collection.listLocations());
+    } catch {
+      // The Collection still works without the Location filter options.
+      this.locations.set([]);
+    }
+  }
+
+  async search(): Promise<void> {
+    const requestId = ++this._requestId;
+    this.loading.set(true);
+    this.errorMessage.set(null);
+
+    try {
+      const result = await this._collection.listCopies(this.filters());
+      if (requestId !== this._requestId) return;
+      this.result.set(result);
+    } catch (error) {
+      if (requestId !== this._requestId) return;
+      this.errorMessage.set(
+        error instanceof Error ? error.message : 'The Collection failed to load.',
+      );
+    } finally {
+      if (requestId === this._requestId) {
+        this.loading.set(false);
+      }
+    }
+  }
+
+  onSubmit(event: Event): void {
+    event.preventDefault();
+    void this.search();
+  }
+
+  setQuery(event: Event): void {
+    this.patch({ q: inputValue(event) });
+  }
+
+  setLanguage(event: Event): void {
+    const value = inputValue(event).trim().toLowerCase();
+    this.patch({ languages: value === '' ? [] : [value] });
+  }
+
+  setLocation(event: Event): void {
+    const value = selectValue(event);
+    this.patch({ locations: value === '' ? [] : [value] });
+    void this.search();
+  }
+
+  setProxy(event: Event): void {
+    const value = selectValue(event);
+    this.patch({ proxy: value === 'proxy' ? true : value === 'genuine' ? false : null });
+    void this.search();
+  }
+
+  toggleFinish(finish: CardFinish): void {
+    this.toggle('finishes', finish);
+  }
+
+  toggleCondition(condition: CardCondition): void {
+    this.toggle('conditions', condition);
+  }
+
+  setGroupBy(groupBy: CollectionGroupBy): void {
+    this.groupBy.set(groupBy);
+  }
+
+  reset(): void {
+    this.filters.set(defaultCollectionFilters());
+    void this.search();
+  }
+
+  isSelected(key: 'finishes' | 'conditions', value: string): boolean {
+    return (this.filters()[key] as readonly string[]).includes(value);
+  }
+
+  proxyValue(): string {
+    const proxy = this.filters().proxy;
+    return proxy === true ? 'proxy' : proxy === false ? 'genuine' : 'any';
+  }
+
+  locationValue(): string {
+    return this.filters().locations[0] ?? '';
+  }
+
+  languageValue(): string {
+    return this.filters().languages[0] ?? '';
+  }
+
+  groupByClass(active: boolean): string {
+    const base = 'rounded-md px-3 py-1.5 text-sm font-medium transition-colors';
+    return active ? `${base} bg-primary text-primary-foreground` : `${base} hover:bg-muted`;
+  }
+
+  chipClass(selected: boolean): string {
+    const base =
+      'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors';
+    return selected
+      ? `${base} border-primary bg-primary text-primary-foreground`
+      : `${base} border-border text-foreground hover:bg-muted`;
+  }
+
+  image(copy: CollectionCopy): string | null {
+    return printingImage(copy.printing);
+  }
+
+  printingLabel(copy: CollectionCopy): string {
+    const printing = copy.printing;
+    if (printing === null) return 'No specific Printing';
+    const set = printing.setName ?? printing.setCode.toUpperCase();
+    return `${set} · #${printing.collectorNumber} · ${printing.rarity} · ${printing.language}`;
+  }
+
+  copyAttributes(copy: CollectionCopy): string {
+    if (copy.isProxy) return 'Proxy';
+    return `${copy.finish ?? '—'} · ${copy.condition ?? '—'}`;
+  }
+
+  purchaseLabel(copy: CollectionCopy): string | null {
+    if (copy.purchasePrice === null || copy.purchaseCurrency === null) return null;
+    return `${copy.purchasePrice} ${copy.purchaseCurrency}`;
+  }
+
+  private patch(patch: Partial<CollectionFilters>): void {
+    this.filters.update((filters) => ({ ...filters, ...patch }));
+  }
+
+  private toggle(key: 'finishes' | 'conditions', value: string): void {
+    const current = this.filters()[key] as readonly string[];
+    const next = current.includes(value)
+      ? current.filter((candidate) => candidate !== value)
+      : [...current, value];
+
+    this.filters.update((filters) => ({ ...filters, [key]: next }) as CollectionFilters);
+    void this.search();
+  }
+}
+
+function inputValue(event: Event): string {
+  return (event.target as HTMLInputElement).value;
+}
+
+function selectValue(event: Event): string {
+  return (event.target as HTMLSelectElement).value;
+}

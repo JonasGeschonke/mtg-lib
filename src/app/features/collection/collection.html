@@ -1,0 +1,245 @@
+<app-page-header
+  title="Collection"
+  description="Card Copies you own, wherever they are. Cards you add from the catalog appear here."
+>
+  <a hlmBtn routerLink="/search">
+    <ng-icon name="lucideSearch" />
+    Find Cards to add
+  </a>
+  <button hlmBtn variant="outline" type="button" (click)="reset()">
+    <ng-icon name="lucideX" />
+    Reset filters
+  </button>
+</app-page-header>
+
+<div class="mt-6 space-y-4 rounded-xl border border-border bg-card p-4">
+  <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+    <form class="flex flex-1 flex-col gap-3 sm:flex-row sm:items-end" (submit)="onSubmit($event)">
+      <div class="flex-1 space-y-2">
+        <label hlmLabel for="collection-query">Search your Collection</label>
+        <input
+          hlmInput
+          id="collection-query"
+          type="search"
+          placeholder="Card name, type line, set…"
+          [value]="filters().q"
+          (input)="setQuery($event)"
+        />
+      </div>
+      <button hlmBtn type="submit">
+        <ng-icon name="lucideSearch" />
+        Search
+      </button>
+    </form>
+
+    <div class="inline-flex self-start rounded-lg border border-border p-1">
+      @for (option of groupByOptions; track option.value) {
+        <button
+          type="button"
+          [class]="groupByClass(groupBy() === option.value)"
+          (click)="setGroupBy(option.value)"
+        >
+          {{ option.label }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="space-y-2">
+      <label hlmLabel for="collection-location">Location</label>
+      <select
+        id="collection-location"
+        class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+        [value]="locationValue()"
+        (change)="setLocation($event)"
+      >
+        <option value="">Any Location</option>
+        @for (location of locations(); track location.id) {
+          <option [value]="location.id">{{ location.name }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="space-y-2">
+      <label hlmLabel for="collection-proxy">Copy type</label>
+      <select
+        id="collection-proxy"
+        class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+        [value]="proxyValue()"
+        (change)="setProxy($event)"
+      >
+        <option value="any">Proxies and genuine copies</option>
+        <option value="genuine">Genuine copies</option>
+        <option value="proxy">Proxies only</option>
+      </select>
+    </div>
+
+    <div class="space-y-2 sm:col-span-2">
+      <label hlmLabel for="collection-language">Language</label>
+      <input
+        hlmInput
+        id="collection-language"
+        type="text"
+        maxlength="8"
+        placeholder="Any language, e.g. en"
+        [value]="languageValue()"
+        (change)="setLanguage($event)"
+      />
+    </div>
+  </div>
+
+  <div class="grid gap-4 sm:grid-cols-2">
+    <div class="space-y-2">
+      <p class="text-sm font-medium">Finish</p>
+      <div class="flex flex-wrap gap-1.5">
+        @for (finish of finishes; track finish) {
+          <button
+            type="button"
+            [class]="chipClass(isSelected('finishes', finish))"
+            (click)="toggleFinish(finish)"
+          >
+            {{ finish }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="space-y-2">
+      <p class="text-sm font-medium">Condition</p>
+      <div class="flex flex-wrap gap-1.5">
+        @for (condition of conditions; track condition) {
+          <button
+            type="button"
+            [class]="chipClass(isSelected('conditions', condition))"
+            (click)="toggleCondition(condition)"
+          >
+            {{ condition }}
+          </button>
+        }
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="mt-6">
+  @if (loading()) {
+    <app-loading-state label="Loading your Collection…" />
+  } @else if (errorMessage(); as message) {
+    <app-error-state
+      title="Collection could not be loaded"
+      [message]="message"
+      [showRetry]="true"
+      (retry)="search()"
+    />
+  } @else if (result(); as result) {
+    @if (result.items.length === 0) {
+      <app-empty-state
+        icon="lucideLibrary"
+        title="No Card Copies match"
+        description="Search the catalog to add a Card Copy, or clear the filters to see your whole Collection."
+      >
+        <a hlmBtn routerLink="/search">Search the catalog</a>
+      </app-empty-state>
+    } @else {
+      <div
+        class="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground"
+      >
+        <p>
+          {{ result.total }} {{ result.total === 1 ? 'Card Copy' : 'Card Copies' }} across
+          {{ distinctCards() }} {{ distinctCards() === 1 ? 'Card' : 'Cards' }}
+        </p>
+        <p>Grouped by {{ groupBy() }}</p>
+      </div>
+
+      @if (result.truncated) {
+        <p class="mb-3 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
+          Showing the first {{ result.items.length }} matching Card Copies. Narrow the filters to
+          see the rest.
+        </p>
+      }
+
+      <div class="space-y-4">
+        @for (group of groups(); track group.key) {
+          <section class="overflow-hidden rounded-xl border border-border bg-card">
+            <header
+              class="flex flex-wrap items-center justify-between gap-2 bg-muted/40 px-4 py-2.5"
+            >
+              <div class="min-w-0">
+                <h2 class="truncate font-semibold tracking-tight">{{ group.label }}</h2>
+                @if (group.sublabel) {
+                  <p class="truncate text-xs text-muted-foreground">{{ group.sublabel }}</p>
+                }
+              </div>
+              <span hlmBadge variant="secondary">
+                {{ group.items.length }}
+                {{ group.items.length === 1 ? 'copy' : 'copies' }}
+              </span>
+            </header>
+
+            <ul class="divide-y divide-border">
+              @for (copy of group.items; track copy.id) {
+                <li class="flex gap-3 p-3">
+                  @if (image(copy); as imageUrl) {
+                    <img
+                      [src]="imageUrl"
+                      [alt]="copy.card.name"
+                      class="h-24 w-16 shrink-0 rounded-md object-cover"
+                      loading="lazy"
+                    />
+                  } @else {
+                    <div
+                      class="grid h-24 w-16 shrink-0 place-items-center rounded-md bg-muted text-[10px] text-muted-foreground"
+                    >
+                      No image
+                    </div>
+                  }
+
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <a
+                        class="font-semibold tracking-tight hover:underline"
+                        [routerLink]="['/collection', copy.id]"
+                      >
+                        {{ copy.card.name }}
+                      </a>
+                      <span hlmBadge variant="outline">{{ copyAttributes(copy) }}</span>
+                      @if (copy.language) {
+                        <span hlmBadge variant="secondary">{{ copy.language }}</span>
+                      }
+                      @if (copy.isProxy) {
+                        <span hlmBadge variant="destructive">Proxy</span>
+                      }
+                    </div>
+
+                    <p class="mt-0.5 text-sm text-muted-foreground">
+                      {{ printingLabel(copy) }}
+                    </p>
+
+                    <div
+                      class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
+                    >
+                      <span>{{ copy.location.name }}</span>
+                      @if (copy.custodian.id !== copy.owner.id) {
+                        <span>with {{ copy.custodian.displayName ?? 'another User' }}</span>
+                      }
+                      @if (purchaseLabel(copy); as purchase) {
+                        <span>Bought for {{ purchase }}</span>
+                      }
+                    </div>
+                  </div>
+
+                  <div class="flex items-start">
+                    <a hlmBtn variant="outline" size="sm" [routerLink]="['/collection', copy.id]">
+                      Details
+                    </a>
+                  </div>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+      </div>
+    }
+  }
+</div>
