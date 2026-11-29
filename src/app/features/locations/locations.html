@@ -1,0 +1,148 @@
+<app-page-header
+  title="Locations"
+  description="The places that hold your Card Copies, as a tree. Decks are leaf Locations."
+>
+  <button hlmBtn type="button" (click)="openCreate()">
+    <ng-icon name="lucidePlus" />
+    New Location
+  </button>
+</app-page-header>
+
+<hlm-dialog #createDialog="hlmDialog">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg">
+    <form [formGroup]="form" (ngSubmit)="create()" novalidate>
+      <hlm-dialog-header>
+        <h2 hlmDialogTitle>New Location</h2>
+        <p hlmDialogDescription>
+          A Location can hold Card Copies and child Locations. A deck is always a leaf.
+        </p>
+      </hlm-dialog-header>
+
+      <div class="space-y-4 py-2">
+        @if (formError(); as message) {
+          <p class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
+            {{ message }}
+          </p>
+        }
+
+        <div class="space-y-2">
+          <label hlmLabel for="location-name">Name</label>
+          <input
+            hlmInput
+            id="location-name"
+            type="text"
+            formControlName="name"
+            placeholder="Binder A"
+          />
+          @if (form.controls.name.touched && form.controls.name.invalid) {
+            <p class="text-xs text-destructive">A Location needs a name.</p>
+          }
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div class="space-y-2">
+            <label hlmLabel for="location-type">Type</label>
+            <select
+              id="location-type"
+              class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+              formControlName="locationType"
+            >
+              <option value="">Unclassified</option>
+              @for (type of locationTypes; track type) {
+                <option [value]="type">{{ type }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="space-y-2">
+            <label hlmLabel for="location-parent">Inside</label>
+            <select
+              id="location-parent"
+              class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+              formControlName="parentId"
+            >
+              <option value="">Top level</option>
+              @for (parent of parentOptions(); track parent.id) {
+                <option [value]="parent.id">{{ parent.name }}</option>
+              }
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <hlm-dialog-footer>
+        <button hlmBtn variant="outline" type="button" (click)="closeCreate()">Cancel</button>
+        <button hlmBtn type="submit" [disabled]="submitting()">
+          @if (submitting()) {
+            <hlm-spinner aria-label="Creating Location" />
+          }
+          {{ submitting() ? 'Creating…' : 'Create Location' }}
+        </button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<div class="mt-6">
+  @if (loading()) {
+    <app-loading-state label="Loading the Location tree…" />
+  } @else if (errorMessage(); as message) {
+    <app-error-state
+      title="Locations could not be loaded"
+      [message]="message"
+      [showRetry]="true"
+      (retry)="load()"
+    />
+  } @else if (nodes().length === 0) {
+    <app-empty-state
+      icon="lucideFolderTree"
+      title="No Locations yet"
+      description="Create a case, binder, box, or shelf. Child Locations nest inside their parent, and Decks become leaf Locations."
+    >
+      <button hlmBtn type="button" (click)="openCreate()">Create the first Location</button>
+    </app-empty-state>
+  } @else {
+    <section class="overflow-hidden rounded-xl border border-border bg-card">
+      <header class="flex flex-wrap items-center justify-between gap-2 bg-muted/40 px-4 py-3">
+        <div>
+          <h2 class="font-semibold tracking-tight">Location tree</h2>
+          <p class="text-sm text-muted-foreground">
+            {{ nodes().length }} {{ nodes().length === 1 ? 'Location' : 'Locations' }}, with a
+            roll-up of every Card Copy inside each subtree.
+          </p>
+        </div>
+        <span hlmBadge variant="secondary">
+          {{ totalCopies() }} {{ totalCopies() === 1 ? 'Card Copy' : 'Card Copies' }}
+        </span>
+      </header>
+
+      <ul class="divide-y divide-border">
+        @for (row of treeRows(); track row.node.id) {
+          <li>
+            <a
+              class="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 hover:bg-muted/40"
+              [style]="indentClass(row.depth)"
+              [routerLink]="['/locations', row.node.id]"
+            >
+              <span class="font-medium">{{ row.node.name }}</span>
+              <span hlmBadge variant="outline">{{ typeLabel(row.node) }}</span>
+              @if (row.node.childCount > 0) {
+                <span hlmBadge variant="secondary">
+                  {{ row.node.childCount }}
+                  {{ row.node.childCount === 1 ? 'child' : 'children' }}
+                </span>
+              }
+              <span class="ms-auto text-xs text-muted-foreground">
+                {{ row.node.activeSubtreeCopies }}
+                {{ row.node.activeSubtreeCopies === 1 ? 'Card Copy' : 'Card Copies' }}
+                @if (row.node.activeSubtreeCopies !== row.node.subtreeCopies) {
+                  ({{ row.node.subtreeCopies }} including archived)
+                }
+              </span>
+            </a>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+</div>

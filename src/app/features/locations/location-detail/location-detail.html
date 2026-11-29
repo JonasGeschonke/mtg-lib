@@ -1,0 +1,459 @@
+<div class="mb-4">
+  <a routerLink="/locations" class="text-sm text-muted-foreground hover:underline">
+    <ng-icon name="lucideArrowLeft" class="inline" />
+    All Locations
+  </a>
+</div>
+
+@if (loading()) {
+  <app-loading-state label="Loading the Location…" />
+} @else if (errorMessage(); as message) {
+  <app-error-state
+    title="Location could not be loaded"
+    [message]="message"
+    [showRetry]="true"
+    (retry)="load()"
+  />
+} @else if (detail(); as detail) {
+  @if (location(); as location) {
+    <app-page-header [title]="location.name" [description]="typeLabel(location) + ' Location'">
+      <button hlmBtn variant="outline" type="button" (click)="openEdit()">
+        <ng-icon name="lucidePencil" />
+        Edit
+      </button>
+      @if (hasContents()) {
+        <button hlmBtn variant="outline" type="button" (click)="openMove()">
+          <ng-icon name="lucideMove" />
+          Move contents
+        </button>
+      }
+      @if (!location.isDeck) {
+        <button hlmBtn variant="destructive" type="button" (click)="openDelete()">
+          <ng-icon name="lucideTrash2" />
+          Delete
+        </button>
+      }
+    </app-page-header>
+
+    <nav class="mt-4 flex flex-wrap items-center gap-1 text-sm" aria-label="Breadcrumb">
+      @for (crumb of detail.breadcrumbs; track crumb.id; let last = $last) {
+        @if (!last) {
+          <a class="text-muted-foreground hover:underline" [routerLink]="['/locations', crumb.id]">
+            {{ crumb.name }}
+          </a>
+          <span class="text-muted-foreground">/</span>
+        } @else {
+          <span class="font-medium">{{ crumb.name }}</span>
+        }
+      }
+    </nav>
+
+    @if (location.isDeck) {
+      <p class="mt-4 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
+        A Deck is a leaf Location. Decks are archived rather than deleted, so there is no delete
+        action here.
+      </p>
+    }
+
+    <div class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="rounded-xl border border-border bg-card p-4">
+        <p class="text-sm text-muted-foreground">Card Copies here</p>
+        <p class="text-2xl font-semibold">{{ detail.counts.directCopies }}</p>
+        @if (detail.counts.directCopies !== detail.counts.activeDirectCopies) {
+          <p class="text-xs text-muted-foreground">{{ detail.counts.activeDirectCopies }} active</p>
+        }
+      </div>
+      <div class="rounded-xl border border-border bg-card p-4">
+        <p class="text-sm text-muted-foreground">In this subtree</p>
+        <p class="text-2xl font-semibold">{{ detail.counts.subtreeCopies }}</p>
+        @if (detail.counts.subtreeCopies !== detail.counts.activeSubtreeCopies) {
+          <p class="text-xs text-muted-foreground">
+            {{ detail.counts.activeSubtreeCopies }} active
+          </p>
+        }
+      </div>
+      <div class="rounded-xl border border-border bg-card p-4">
+        <p class="text-sm text-muted-foreground">Child Locations</p>
+        <p class="text-2xl font-semibold">{{ detail.counts.childLocations }}</p>
+      </div>
+      <div class="rounded-xl border border-border bg-card p-4">
+        <p class="text-sm text-muted-foreground">Descendant Locations</p>
+        <p class="text-2xl font-semibold">{{ detail.counts.descendantLocations }}</p>
+      </div>
+    </div>
+
+    <section class="mt-6 overflow-hidden rounded-xl border border-border bg-card">
+      <header class="flex flex-wrap items-center justify-between gap-2 bg-muted/40 px-4 py-3">
+        <div>
+          <h2 class="font-semibold tracking-tight">Contents</h2>
+          <p class="text-sm text-muted-foreground">Card Copies directly in this Location.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          @if (selectedCount() > 0) {
+            <span hlmBadge variant="secondary"> {{ selectedCount() }} selected </span>
+            <button hlmBtn size="sm" type="button" (click)="openBulkMove()">
+              <ng-icon name="lucideMove" />
+              Move selected
+            </button>
+          }
+        </div>
+      </header>
+
+      @if (detail.contents.length === 0) {
+        <p class="px-4 py-6 text-sm text-muted-foreground">
+          No Card Copies here. Child Locations can still hold their own contents.
+        </p>
+      } @else {
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead
+              class="border-y border-border bg-muted/20 text-left text-xs uppercase text-muted-foreground"
+            >
+              <tr>
+                <th class="w-10 px-3 py-2">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all Card Copies"
+                    [checked]="allSelected()"
+                    (change)="toggleAll()"
+                  />
+                </th>
+                <th class="px-3 py-2">Card</th>
+                <th class="px-3 py-2">Printing</th>
+                <th class="px-3 py-2">Attributes</th>
+                <th class="px-3 py-2">Owner</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              @for (copy of detail.contents; track copy.id) {
+                <tr [class.bg-muted/20]="isSelected(copy.id)">
+                  <td class="px-3 py-2">
+                    <input
+                      type="checkbox"
+                      [attr.aria-label]="'Select ' + copy.cardName"
+                      [checked]="isSelected(copy.id)"
+                      (change)="toggleCopy(copy.id)"
+                    />
+                  </td>
+                  <td class="px-3 py-2">
+                    <a class="font-medium hover:underline" [routerLink]="['/collection', copy.id]">
+                      {{ copy.cardName }}
+                    </a>
+                    <div class="flex flex-wrap gap-1 pt-1">
+                      @if (copy.archivedAt) {
+                        <span hlmBadge variant="destructive">Archived</span>
+                      }
+                      @if (copy.isProxy) {
+                        <span hlmBadge variant="destructive">Proxy</span>
+                      }
+                    </div>
+                  </td>
+                  <td class="px-3 py-2 text-muted-foreground">{{ printingLabel(copy) }}</td>
+                  <td class="px-3 py-2">
+                    <span hlmBadge variant="outline">{{ copyAttributes(copy) }}</span>
+                  </td>
+                  <td class="px-3 py-2 text-muted-foreground">
+                    {{ copy.ownerName ?? 'Unknown User' }}
+                    @if (copy.custodianName && copy.custodianName !== copy.ownerName) {
+                      <span>· with {{ copy.custodianName }}</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <section class="mt-6 overflow-hidden rounded-xl border border-border bg-card">
+      <header class="bg-muted/40 px-4 py-3">
+        <h2 class="font-semibold tracking-tight">Descendant Locations</h2>
+        <p class="text-sm text-muted-foreground">
+          Child Locations and everything nested under them, with their own subtree roll-ups.
+        </p>
+      </header>
+
+      @if (detail.descendants.length === 0) {
+        <p class="px-4 py-6 text-sm text-muted-foreground">No child Locations.</p>
+      } @else {
+        <ul class="divide-y divide-border">
+          @for (descendant of detail.descendants; track descendant.id) {
+            <li>
+              <a
+                class="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 hover:bg-muted/40"
+                [style]="indentClass(descendant.depth)"
+                [routerLink]="['/locations', descendant.id]"
+              >
+                <span class="font-medium">{{ descendant.name }}</span>
+                <span hlmBadge variant="outline">{{ typeLabel(descendant) }}</span>
+                <span class="ms-auto text-xs text-muted-foreground">
+                  {{ descendant.activeSubtreeCopies }}
+                  {{ descendant.activeSubtreeCopies === 1 ? 'Card Copy' : 'Card Copies' }}
+                  in subtree
+                </span>
+              </a>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <!-- Edit: rename, reclassify, and reparent the whole subtree. -->
+    <hlm-dialog #editDialog="hlmDialog">
+      <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg">
+        <form [formGroup]="editForm" (ngSubmit)="saveEdit()" novalidate>
+          <hlm-dialog-header>
+            <h2 hlmDialogTitle>Edit {{ location.name }}</h2>
+            <p hlmDialogDescription>
+              Changing the parent moves this Location and its whole subtree. Contained Card Copies
+              keep their current Location.
+            </p>
+          </hlm-dialog-header>
+
+          <div class="space-y-4 py-2">
+            @if (editError(); as message) {
+              <p
+                class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm"
+              >
+                {{ message }}
+              </p>
+            }
+
+            <div class="space-y-2">
+              <label hlmLabel for="edit-location-name">Name</label>
+              <input hlmInput id="edit-location-name" type="text" formControlName="name" />
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div class="space-y-2">
+                <label hlmLabel for="edit-location-type">Type</label>
+                <select
+                  id="edit-location-type"
+                  class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+                  formControlName="locationType"
+                >
+                  <option value="">Unclassified</option>
+                  @for (type of locationTypes; track type) {
+                    <option [value]="type">{{ type }}</option>
+                  }
+                </select>
+              </div>
+
+              <div class="space-y-2">
+                <label hlmLabel for="edit-location-parent">Inside</label>
+                <select
+                  id="edit-location-parent"
+                  class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+                  formControlName="parentId"
+                >
+                  <option value="">Top level</option>
+                  @for (parent of parentOptions(); track parent.id) {
+                    <option [value]="parent.id">{{ parent.name }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <hlm-dialog-footer>
+            <button hlmBtn variant="outline" type="button" (click)="editDialog.close()">
+              Cancel
+            </button>
+            <button hlmBtn type="submit" [disabled]="editSubmitting()">
+              @if (editSubmitting()) {
+                <hlm-spinner aria-label="Saving Location" />
+              }
+              {{ editSubmitting() ? 'Saving…' : 'Save Location' }}
+            </button>
+          </hlm-dialog-footer>
+        </form>
+      </hlm-dialog-content>
+    </hlm-dialog>
+
+    <!-- Moving contents logs one Movement per affected Card Copy. -->
+    <hlm-dialog #moveDialog="hlmDialog">
+      <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg">
+        <form [formGroup]="moveForm" (ngSubmit)="moveContents()" novalidate>
+          <hlm-dialog-header>
+            <h2 hlmDialogTitle>Move from {{ location.name }}</h2>
+            <p hlmDialogDescription>
+              Choose whether to move this Location's own contents and child Locations, or every Card
+              Copy in the whole subtree.
+            </p>
+          </hlm-dialog-header>
+
+          <div class="space-y-4 py-2">
+            @if (moveError(); as message) {
+              <p
+                class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm"
+              >
+                {{ message }}
+              </p>
+            }
+
+            <div class="space-y-2">
+              <label hlmLabel for="move-destination">Destination</label>
+              <select
+                id="move-destination"
+                class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+                formControlName="destinationId"
+              >
+                <option value="">Choose a Location</option>
+                @for (destination of subtreeDestinationOptions(); track destination.id) {
+                  <option [value]="destination.id">{{ destination.name }}</option>
+                }
+              </select>
+            </div>
+
+            <fieldset class="space-y-2">
+              <legend class="text-sm font-medium">What to move</legend>
+              <label class="flex items-start gap-2 rounded-md border border-border p-3 text-sm">
+                <input type="radio" formControlName="mode" value="contents" class="mt-1" />
+                <span>
+                  <span class="font-medium">Contents and child Locations</span>
+                  <span class="block text-muted-foreground">
+                    Moves Card Copies directly here and reparents child Locations. Card Copies
+                    inside those child Locations travel with them.
+                  </span>
+                </span>
+              </label>
+              <label class="flex items-start gap-2 rounded-md border border-border p-3 text-sm">
+                <input type="radio" formControlName="mode" value="subtreeCopies" class="mt-1" />
+                <span>
+                  <span class="font-medium">Every Card Copy in this subtree</span>
+                  <span class="block text-muted-foreground">
+                    Flattens the subtree's Card Copies into the destination and logs a Movement for
+                    each one. Child Locations stay where they are.
+                  </span>
+                </span>
+              </label>
+            </fieldset>
+          </div>
+
+          <hlm-dialog-footer>
+            <button hlmBtn variant="outline" type="button" (click)="moveDialog.close()">
+              Cancel
+            </button>
+            <button hlmBtn type="submit" [disabled]="moveSubmitting()">
+              @if (moveSubmitting()) {
+                <hlm-spinner aria-label="Moving contents" />
+              }
+              {{ moveSubmitting() ? 'Moving…' : 'Move contents' }}
+            </button>
+          </hlm-dialog-footer>
+        </form>
+      </hlm-dialog-content>
+    </hlm-dialog>
+
+    <hlm-dialog #bulkDialog="hlmDialog">
+      <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg">
+        <form [formGroup]="bulkForm" (ngSubmit)="bulkMove()" novalidate>
+          <hlm-dialog-header>
+            <h2 hlmDialogTitle>Move {{ selectedCount() }} selected Card Copies</h2>
+            <p hlmDialogDescription>
+              Each moved Card Copy gets its own Movement entry in its history.
+            </p>
+          </hlm-dialog-header>
+
+          <div class="space-y-4 py-2">
+            @if (bulkError(); as message) {
+              <p
+                class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm"
+              >
+                {{ message }}
+              </p>
+            }
+
+            <div class="space-y-2">
+              <label hlmLabel for="bulk-destination">Destination</label>
+              <select
+                id="bulk-destination"
+                class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+                formControlName="destinationId"
+              >
+                <option value="">Choose a Location</option>
+                @for (destination of destinationOptions(); track destination.id) {
+                  <option [value]="destination.id">{{ destination.name }}</option>
+                }
+              </select>
+            </div>
+          </div>
+
+          <hlm-dialog-footer>
+            <button hlmBtn variant="outline" type="button" (click)="bulkDialog.close()">
+              Cancel
+            </button>
+            <button hlmBtn type="submit" [disabled]="bulkSubmitting()">
+              @if (bulkSubmitting()) {
+                <hlm-spinner aria-label="Moving selected Card Copies" />
+              }
+              {{ bulkSubmitting() ? 'Moving…' : 'Move selected' }}
+            </button>
+          </hlm-dialog-footer>
+        </form>
+      </hlm-dialog-content>
+    </hlm-dialog>
+
+    <hlm-alert-dialog #deleteDialog="hlmAlertDialog">
+      <hlm-alert-dialog-content *hlmAlertDialogPortal="let ctx" size="sm">
+        <hlm-alert-dialog-header>
+          <h2 hlmAlertDialogTitle>Delete {{ location.name }}?</h2>
+          @if (hasContents()) {
+            <p hlmAlertDialogDescription>
+              This Location is not empty. Choose where its Card Copies and child Locations should
+              move; each moved Card Copy gets a Movement. The Location is deleted only after it is
+              empty.
+            </p>
+          } @else {
+            <p hlmAlertDialogDescription>
+              This Location is empty. Deleting it removes only the Location, never Card Copies or
+              Movement history.
+            </p>
+          }
+        </hlm-alert-dialog-header>
+
+        @if (hasContents()) {
+          <div class="space-y-2 py-2">
+            @if (deleteError(); as message) {
+              <p
+                class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm"
+              >
+                {{ message }}
+              </p>
+            }
+
+            <label hlmLabel for="delete-destination">Move contents to</label>
+            <select
+              id="delete-destination"
+              class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+              [formControl]="deleteForm.controls.destinationId"
+            >
+              <option value="">Choose a Location</option>
+              @for (destination of subtreeDestinationOptions(); track destination.id) {
+                <option [value]="destination.id">{{ destination.name }}</option>
+              }
+            </select>
+          </div>
+        } @else if (deleteError(); as message) {
+          <p class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
+            {{ message }}
+          </p>
+        }
+
+        <hlm-alert-dialog-footer>
+          <button hlmAlertDialogCancel type="button">Cancel</button>
+          <button
+            hlmAlertDialogAction
+            variant="destructive"
+            type="button"
+            [disabled]="deleteSubmitting()"
+            (click)="deleteLocation()"
+          >
+            {{ deleteSubmitting() ? 'Deleting…' : 'Delete Location' }}
+          </button>
+        </hlm-alert-dialog-footer>
+      </hlm-alert-dialog-content>
+    </hlm-alert-dialog>
+  }
+}
