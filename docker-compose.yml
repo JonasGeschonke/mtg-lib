@@ -1,0 +1,21 @@
+name: mtg-lib
+
+# The app container only. Supabase runs from the self-hosted reference stack described in
+# docs/self-hosted.md, or from Supabase Cloud as described in docs/cloud.md. Both targets use
+# the same image and the runtime config.json written from these variables (ADR 0013).
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: mtg-lib:local
+    restart: unless-stopped
+    ports:
+      - '${APP_PORT:-8080}:80'
+    environment:
+      # Public project URL browsers on the LAN can reach, e.g. http://mtg.home.arpa:8000.
+      SUPABASE_URL: ${SUPABASE_URL:?set SUPABASE_URL in .env}
+      # Public anon/publishable key. Never the service-role or secret key.
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:?set SUPABASE_ANON_KEY in .env}
+      # Address this app is served from; QR Labels are built from it. No trailing slash.
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL in .env}

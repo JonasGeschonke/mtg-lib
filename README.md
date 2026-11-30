@@ -25,7 +25,7 @@ bun start
 ```
 
 The UI reads its Supabase URL and anon key from `config.json` at runtime, so one production
-build can point at either Supabase target. See `docs/development.md`.
+build can point at either Supabase target. See `docs/development.md` and `docs/deployment.md`.
 
 ## Checks
 
@@ -40,6 +40,9 @@ CI runs these on every pull request.
 
 ## Documentation
 
+- `docs/deployment.md` — container image, LAN hostname/base URL, runtime config, and smoke test
+- `docs/self-hosted.md` — install, bootstrap, backup, restore, and upgrade on self-hosted Supabase
+- `docs/cloud.md` — Supabase Cloud project, auth settings, functions, sync, backup, and upgrade
 - `docs/development.md` — local setup, runtime configuration, project layout
 - `docs/auth.md` — email/password accounts, first-Administrator bootstrap, and account recovery
 - `docs/adr/` — architecture decisions

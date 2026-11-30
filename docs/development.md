@@ -432,7 +432,8 @@ bun run build
 ```
 
 Production output is written to `dist/mtg-lib/browser/`. Serve it with any static file server
-that falls back to `index.html` for unknown paths.
+that falls back to `index.html` for unknown paths; the production container in
+`docs/deployment.md` does this and injects `config.json` at startup.
 
 ## Project layout
 
