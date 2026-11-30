@@ -1,0 +1,188 @@
+<app-page-header
+  title="Decks"
+  description="Plan Decks from your Cards, designate commanders, and see Commander warnings before the cards are assembled."
+>
+  <button hlmBtn variant="outline" type="button" (click)="toggleArchived()">
+    <ng-icon [name]="includeArchived() ? 'lucideLayers' : 'lucideArchive'" />
+    {{ includeArchived() ? 'Hide archived' : 'Show archived' }}
+  </button>
+  <button hlmBtn type="button" (click)="openCreate()">
+    <ng-icon name="lucidePlus" />
+    New Deck
+  </button>
+</app-page-header>
+
+<hlm-dialog #createDialog="hlmDialog">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg">
+    <form [formGroup]="form" (ngSubmit)="create()" novalidate>
+      <hlm-dialog-header>
+        <h2 hlmDialogTitle>New Deck</h2>
+        <p hlmDialogDescription>
+          Decks are planned before Card Copies are assigned. Validation warns but never blocks
+          saving.
+        </p>
+      </hlm-dialog-header>
+
+      <div class="space-y-4 py-2">
+        @if (formError(); as message) {
+          <p class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
+            {{ message }}
+          </p>
+        }
+
+        <div class="space-y-2">
+          <label hlmLabel for="deck-name">Name</label>
+          <input
+            hlmInput
+            id="deck-name"
+            type="text"
+            formControlName="name"
+            placeholder="Atraxa Counter Tribal"
+          />
+          @if (form.controls.name.touched && form.controls.name.invalid) {
+            <p class="text-xs text-destructive">A Deck needs a name.</p>
+          }
+        </div>
+
+        <div class="space-y-2">
+          <label hlmLabel for="deck-format">Format</label>
+          <select
+            id="deck-format"
+            class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+            formControlName="format"
+          >
+            @for (format of formatOptions; track format.value) {
+              <option [value]="format.value">{{ format.label }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="space-y-2">
+          <label hlmLabel for="deck-notes">Notes</label>
+          <textarea
+            hlmTextarea
+            id="deck-notes"
+            formControlName="notes"
+            rows="2"
+            placeholder="Optional"
+          ></textarea>
+        </div>
+      </div>
+
+      <hlm-dialog-footer>
+        <button hlmBtn variant="outline" type="button" (click)="closeCreate()">Cancel</button>
+        <button hlmBtn type="submit" [disabled]="submitting()">
+          @if (submitting()) {
+            <hlm-spinner aria-label="Creating Deck" />
+          }
+          {{ submitting() ? 'Creating…' : 'Create Deck' }}
+        </button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<div class="mt-6">
+  @if (loading()) {
+    <app-loading-state label="Loading Decks…" />
+  } @else if (errorMessage(); as message) {
+    <app-error-state
+      title="Decks could not be loaded"
+      [message]="message"
+      [showRetry]="true"
+      (retry)="load()"
+    />
+  } @else if (activeDecks().length === 0 && archivedDecks().length === 0) {
+    <app-empty-state
+      icon="lucideLayers"
+      title="No Decks yet"
+      description="Create a Deck, add Cards as planned Slots, then designate its commander. Decks also appear as leaf Locations."
+    >
+      <button hlmBtn type="button" (click)="openCreate()">Create the first Deck</button>
+    </app-empty-state>
+  } @else {
+    <section class="space-y-4">
+      @if (activeDecks().length > 0) {
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="text-sm text-muted-foreground">
+            {{ activeDecks().length }} active
+            {{ activeDecks().length === 1 ? 'Deck' : 'Decks' }}
+          </p>
+          @if (warningCount() > 0) {
+            <span hlmBadge variant="secondary" class="gap-1">
+              <ng-icon name="lucideAlertTriangle" />
+              {{ warningCount() }} {{ warningCount() === 1 ? 'warning' : 'warnings' }}
+            </span>
+          }
+        </div>
+
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          @for (deck of activeDecks(); track deck.id) {
+            <a
+              class="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 hover:bg-muted/40"
+              [routerLink]="['/decks', deck.id]"
+            >
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <h2 class="truncate font-semibold tracking-tight">{{ deck.name }}</h2>
+                  <p class="text-sm text-muted-foreground">{{ deck.formatName }}</p>
+                </div>
+                <span hlmBadge variant="outline">{{ deck.warningCount }} warn</span>
+              </div>
+
+              <div class="space-y-1 text-sm">
+                <p>
+                  <span class="font-medium">{{ cardCount(deck) }}</span>
+                  <span class="text-muted-foreground"> planned</span>
+                </p>
+                <p class="truncate text-muted-foreground">{{ commanderLabel(deck) }}</p>
+              </div>
+
+              @if (deck.warnings.length > 0) {
+                <p class="line-clamp-2 text-xs text-muted-foreground">
+                  {{ deck.warnings[0].message }}
+                </p>
+              }
+
+              <p class="mt-auto text-xs text-muted-foreground">
+                {{ deck.creatorName ?? 'Unknown creator' }}
+              </p>
+            </a>
+          }
+        </div>
+      } @else {
+        <app-empty-state
+          icon="lucideLayers"
+          title="No active Decks"
+          description="Every Deck is archived. Restore one from its Deck page, or create a new Deck."
+        />
+      }
+
+      @if (includeArchived() && archivedDecks().length > 0) {
+        <div class="space-y-2">
+          <h2 class="text-sm font-medium text-muted-foreground">Archived Decks</h2>
+          <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            @for (deck of archivedDecks(); track deck.id) {
+              <a
+                class="flex flex-col gap-2 rounded-xl border border-dashed border-border bg-muted/20 p-4 hover:bg-muted/40"
+                [routerLink]="['/decks', deck.id]"
+              >
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <h3 class="truncate font-semibold tracking-tight">{{ deck.name }}</h3>
+                    <p class="text-sm text-muted-foreground">{{ deck.formatName }}</p>
+                  </div>
+                  <span hlmBadge variant="secondary" class="gap-1">
+                    <ng-icon name="lucideArchive" />
+                    archived
+                  </span>
+                </div>
+                <p class="text-sm text-muted-foreground">{{ cardCount(deck) }} planned</p>
+              </a>
+            }
+          </div>
+        </div>
+      }
+    </section>
+  }
+</div>
