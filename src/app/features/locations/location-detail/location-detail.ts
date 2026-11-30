@@ -9,7 +9,13 @@ import {
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowLeft, lucideMove, lucidePencil, lucideTrash2 } from '@ng-icons/lucide';
+import {
+  lucideArrowLeft,
+  lucideMove,
+  lucidePencil,
+  lucideQrCode,
+  lucideTrash2,
+} from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmAlertDialog, HlmAlertDialogImports } from '@spartan-ng/helm/alert-dialog';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
@@ -31,6 +37,7 @@ import {
 import { ErrorState } from '../../../shared/ui/error-state/error-state';
 import { LoadingState } from '../../../shared/ui/loading-state/loading-state';
 import { PageHeader } from '../../../shared/ui/page-header/page-header';
+import { LabelExportPanel } from '../../../shared/labels/label-export';
 
 @Component({
   selector: 'app-location-detail',
@@ -48,12 +55,14 @@ import { PageHeader } from '../../../shared/ui/page-header/page-header';
     ErrorState,
     LoadingState,
     PageHeader,
+    LabelExportPanel,
   ],
   providers: [
     provideIcons({
       lucideArrowLeft,
       lucideMove,
       lucidePencil,
+      lucideQrCode,
       lucideTrash2,
     }),
   ],
@@ -68,6 +77,7 @@ export class LocationDetailPage {
   private readonly _editDialog = viewChild.required<HlmDialog>('editDialog');
   private readonly _moveDialog = viewChild.required<HlmDialog>('moveDialog');
   private readonly _bulkDialog = viewChild.required<HlmDialog>('bulkDialog');
+  private readonly _labelDialog = viewChild.required<HlmDialog>('labelDialog');
   private readonly _deleteDialog = viewChild.required<HlmAlertDialog>('deleteDialog');
 
   private readonly _locationId = this._route.snapshot.paramMap.get('id') ?? '';
@@ -91,6 +101,10 @@ export class LocationDetailPage {
   readonly locationTypes = LOCATION_TYPES;
 
   readonly location = computed(() => this.detail()?.location ?? null);
+  readonly labelTargets = computed(() => {
+    const location = this.location();
+    return location === null ? [] : [{ id: location.id, name: location.name }];
+  });
   readonly counts = computed(() => this.detail()?.counts ?? null);
   readonly hasContents = computed(() => {
     const counts = this.counts();
@@ -210,6 +224,10 @@ export class LocationDetailPage {
     }
 
     this.selectedCopyIds.set(new Set((this.detail()?.contents ?? []).map((copy) => copy.id)));
+  }
+
+  openLabels(): void {
+    this._labelDialog().open();
   }
 
   openEdit(): void {

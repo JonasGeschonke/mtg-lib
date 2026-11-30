@@ -17,6 +17,10 @@
 } @else if (detail(); as detail) {
   @if (location(); as location) {
     <app-page-header [title]="location.name" [description]="typeLabel(location) + ' Location'">
+      <button hlmBtn variant="outline" type="button" (click)="openLabels()">
+        <ng-icon name="lucideQrCode" />
+        QR Label
+      </button>
       <button hlmBtn variant="outline" type="button" (click)="openEdit()">
         <ng-icon name="lucidePencil" />
         Edit
@@ -392,6 +396,25 @@
             </button>
           </hlm-dialog-footer>
         </form>
+      </hlm-dialog-content>
+    </hlm-dialog>
+
+    <hlm-dialog #labelDialog="hlmDialog">
+      <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-xl">
+        <hlm-dialog-header>
+          <h2 hlmDialogTitle>QR Label for {{ location.name }}</h2>
+          <p hlmDialogDescription>
+            Print a label and attach it to this Location. Scanning opens this page after sign-in.
+          </p>
+        </hlm-dialog-header>
+
+        <app-label-export [targets]="labelTargets()" />
+
+        <hlm-dialog-footer>
+          <button hlmBtn variant="outline" type="button" (click)="labelDialog.close()">
+            Close
+          </button>
+        </hlm-dialog-footer>
       </hlm-dialog-content>
     </hlm-dialog>
 
