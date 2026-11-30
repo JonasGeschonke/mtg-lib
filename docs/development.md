@@ -108,9 +108,10 @@ bunx supabase@3 test db supabase/tests/database
 
 The tests cover owner-only Card Copy writes, shared Deck access, archive and Movement retention,
 Loan custody changes, Location constraints and the Location tree roll-ups, moves and guided
-deletion, the Collection import pipeline, administrator-only settings, catalog sync idempotency,
-the catalog/Collection search filters and facets, manual Card Copy defaults, Finish validation,
-and the Collection list and copy detail functions.
+deletion, the Collection import pipeline, Deck planning and Commander validation,
+administrator-only settings, catalog sync idempotency, the catalog/Collection search filters and
+facets, manual Card Copy defaults, Finish validation, and the Collection list and copy detail
+functions.
 
 ## Catalog sync
 
@@ -328,6 +329,39 @@ Copies and child Locations there, then removes the now-empty Location. The datab
 block any direct delete of a non-empty Location or a Deck, and there is no cascade delete.
 `supabase/tests/database/location_tree.test.sql` covers the tree roll-ups, breadcrumbs, subtree
 moves, bulk moves, guided deletion, the Deck leaf rule, and the one-Movement-per-copy rule.
+
+### Deck planning and Commander validation
+
+A **Deck** is created together with its leaf Location, so it appears in both **Decks** and the
+Location tree. The **Decks** page lists active Decks with their planned card count, commanders,
+and warning count; archived Decks are hidden until **Show archived** is on. Renaming, changing the
+Format, and editing notes go through the Deck page.
+
+Cards are added to a Deck as planned **Deck Slots**. A Slot references a **Card**, not a Printing,
+so two Slots of the same Card are the same singleton even when the physical copies use different
+Printings. Adding a Card more than once is allowed: the duplicate produces a warning instead of
+blocking the save. Commanders are designated separately; designating one also ensures it has a
+planned Slot, and a Deck can have at most two commanders.
+
+Validation is warning-only and runs in `deck_validation(id)` every time a Deck detail loads:
+
+- exactly 100 cards including commanders;
+- singleton by Card, with basic lands and Cards whose oracle text explicitly allows any number
+  exempt;
+- commanders determine the Deck's color identity as a union, and Slots outside it warn;
+- two commanders must be a legal Partner / Partner with or Choose a Background plus Background
+  pairing;
+- Cards marked `banned` in the Commander legalities warn;
+- a Card planned in another active Deck produces a visible **Also in** warning on the Slot and in
+  the validation panel.
+
+Copy assignment is a later flow. Until then every Slot is planned, but the schema and archive path
+already understand assigned Slots. **Archive** keeps the Deck and its records, requires a
+destination Location once a Slot is assigned, moves those Card Copies with a Movement, and leaves
+the Slots planned. **Restore** returns the Deck to active use.
+`supabase/tests/database/deck_planning.test.sql` covers CRUD, legal and illegal Commander Decks,
+Partner and Background identities, singleton exemptions, the banned list, planned overlap, archive
+and restore, and commander designations.
 
 ### QR Labels and scan resolution
 

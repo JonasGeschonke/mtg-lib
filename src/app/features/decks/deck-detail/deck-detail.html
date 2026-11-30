@@ -1,0 +1,447 @@
+@if (loading()) {
+  <app-loading-state label="Loading the Deck…" />
+} @else if (errorMessage(); as message) {
+  <app-error-state
+    title="Deck could not be loaded"
+    [message]="message"
+    [showRetry]="true"
+    (retry)="load()"
+  />
+} @else if (deck(); as deck) {
+  <app-page-header [title]="deck.name" [description]="deck.formatName + ' Deck'">
+    <a hlmBtn variant="outline" routerLink="/decks">
+      <ng-icon name="lucideArrowLeft" />
+      Decks
+    </a>
+    <button hlmBtn variant="outline" type="button" (click)="openEdit()">
+      <ng-icon name="lucidePencil" />
+      Edit
+    </button>
+    @if (isArchived()) {
+      <button hlmBtn type="button" [disabled]="restoreSubmitting()" (click)="restore()">
+        <ng-icon name="lucideArchiveRestore" />
+        {{ restoreSubmitting() ? 'Restoring…' : 'Restore' }}
+      </button>
+    } @else {
+      <button hlmBtn variant="outline" type="button" (click)="openArchive()">
+        <ng-icon name="lucideArchive" />
+        Archive
+      </button>
+    }
+  </app-page-header>
+
+  @if (isArchived()) {
+    <div class="mt-4 rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm">
+      This Deck is archived. Restore it to change its planned Slots or commanders.
+    </div>
+  }
+
+  <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div class="space-y-6">
+      <section class="rounded-xl border border-border bg-card">
+        <header
+          class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-4 py-3"
+        >
+          <div>
+            <h2 class="font-semibold tracking-tight">Planned Slots</h2>
+            <p class="text-sm text-muted-foreground">
+              {{ cardCount() }} including commanders. Copy assignment comes later.
+            </p>
+          </div>
+          @if (!isArchived()) {
+            <button hlmBtn size="sm" type="button" (click)="openAdd('slot')">
+              <ng-icon name="lucidePlus" />
+              Add Card
+            </button>
+          }
+        </header>
+
+        @if (deck.slots.length === 0) {
+          <div class="px-4 py-10 text-center text-sm text-muted-foreground">
+            No Cards planned yet. Add a commander or the first Slot.
+          </div>
+        } @else {
+          <ul class="divide-y divide-border">
+            @for (slot of deck.slots; track slot.id) {
+              <li class="flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-3">
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <p class="font-medium">{{ slot.cardName }}</p>
+                    @if (isCommander(slot)) {
+                      <span hlmBadge variant="secondary" class="gap-1">
+                        <ng-icon name="lucideCheck" />
+                        Commander
+                      </span>
+                    }
+                    @if (slot.alsoPlannedIn.length > 0) {
+                      <span hlmBadge variant="outline" class="gap-1">
+                        <ng-icon name="lucideAlertTriangle" />
+                        Also in {{ overlapLabel(slot) }}
+                      </span>
+                    }
+                  </div>
+                  <p class="text-sm text-muted-foreground">
+                    {{ slot.manaCost ?? '—' }} · {{ slot.typeLine ?? 'Unknown type' }} ·
+                    {{ identityLabel(slot) }}
+                  </p>
+                  @if (slot.note) {
+                    <p class="mt-1 text-xs text-muted-foreground">{{ slot.note }}</p>
+                  }
+                </div>
+                @if (!isArchived()) {
+                  <button
+                    hlmBtn
+                    variant="ghost"
+                    size="icon"
+                    type="button"
+                    [attr.aria-label]="'Remove ' + slot.cardName"
+                    title="Remove planned Slot"
+                    (click)="removeSlot(slot)"
+                  >
+                    <ng-icon name="lucideX" />
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <section class="rounded-xl border border-border bg-card">
+        <header
+          class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-4 py-3"
+        >
+          <div>
+            <h2 class="font-semibold tracking-tight">Commanders</h2>
+            <p class="text-sm text-muted-foreground">{{ commanderLabel() }}</p>
+          </div>
+          @if (!isArchived() && canAddCommander()) {
+            <button hlmBtn size="sm" variant="outline" type="button" (click)="openAdd('commander')">
+              <ng-icon name="lucidePlus" />
+              Add Commander
+            </button>
+          }
+        </header>
+
+        @if (deck.commanders.length === 0) {
+          <div class="px-4 py-8 text-center text-sm text-muted-foreground">
+            Designate one commander, or two through Partner / Partner with or a Background pairing.
+          </div>
+        } @else {
+          <ul class="divide-y divide-border">
+            @for (commander of deck.commanders; track commander.cardId) {
+              <li class="flex flex-wrap items-start gap-3 px-4 py-3">
+                <div class="min-w-0 flex-1">
+                  <p class="font-medium">{{ commander.cardName }}</p>
+                  <p class="text-sm text-muted-foreground">
+                    {{ commander.manaCost ?? '—' }} · {{ commander.typeLine ?? 'Unknown type' }} ·
+                    {{
+                      commander.colorIdentity.length === 0
+                        ? 'Colorless'
+                        : commander.colorIdentity.join('')
+                    }}
+                  </p>
+                  @if (commander.alsoPlannedIn.length > 0) {
+                    <p class="mt-1 text-xs text-muted-foreground">
+                      Also planned in
+                      @for (other of commander.alsoPlannedIn; track other.id) {
+                        {{ other.name }}{{ $last ? '' : ', ' }}
+                      }
+                    </p>
+                  }
+                </div>
+                @if (!isArchived()) {
+                  <button
+                    hlmBtn
+                    variant="ghost"
+                    size="sm"
+                    type="button"
+                    (click)="removeCommander(commander.cardId)"
+                  >
+                    Remove
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    </div>
+
+    <aside class="space-y-4">
+      <section class="rounded-xl border border-border bg-card p-4">
+        <h2 class="font-semibold tracking-tight">Commander validation</h2>
+        <p class="mt-1 text-sm text-muted-foreground">
+          Warnings only. A Deck always saves, and each warning names what to fix.
+        </p>
+
+        @if (warnings().length === 0) {
+          <div
+            class="mt-4 flex items-start gap-2 rounded-lg border border-emerald-600/30 bg-emerald-500/10 px-3 py-2 text-sm"
+          >
+            <ng-icon name="lucideCheck" class="mt-0.5 text-emerald-600" />
+            <p>No warnings. This Deck looks legal for Commander.</p>
+          </div>
+        } @else {
+          <ul class="mt-4 space-y-3">
+            @for (warning of warnings(); track $index) {
+              <li class="rounded-lg border border-amber-600/30 bg-amber-500/10 px-3 py-2 text-sm">
+                <p class="flex items-center gap-1.5 font-medium">
+                  <ng-icon name="lucideAlertTriangle" class="text-amber-600" />
+                  {{ warningLabel(warning.code) }}
+                </p>
+                <p class="mt-1 text-muted-foreground">{{ warning.message }}</p>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <section class="rounded-xl border border-border bg-card p-4 text-sm">
+        <h2 class="font-semibold tracking-tight">Deck</h2>
+        <dl class="mt-3 space-y-2">
+          <div class="flex justify-between gap-3">
+            <dt class="text-muted-foreground">Format</dt>
+            <dd>{{ deck.formatName }}</dd>
+          </div>
+          <div class="flex justify-between gap-3">
+            <dt class="text-muted-foreground">Cards</dt>
+            <dd>{{ counts()?.cards ?? 0 }}</dd>
+          </div>
+          <div class="flex justify-between gap-3">
+            <dt class="text-muted-foreground">Planned Slots</dt>
+            <dd>{{ counts()?.slots ?? 0 }}</dd>
+          </div>
+          <div class="flex justify-between gap-3">
+            <dt class="text-muted-foreground">Commanders</dt>
+            <dd>{{ counts()?.commanders ?? 0 }}</dd>
+          </div>
+          <div class="flex justify-between gap-3">
+            <dt class="text-muted-foreground">Warnings</dt>
+            <dd>{{ counts()?.warningCount ?? 0 }}</dd>
+          </div>
+          <div class="flex justify-between gap-3">
+            <dt class="text-muted-foreground">Creator</dt>
+            <dd>{{ deck.creatorName ?? 'Unknown' }}</dd>
+          </div>
+        </dl>
+        @if (deck.notes) {
+          <div class="mt-4 border-t border-border pt-3">
+            <p class="text-muted-foreground">Notes</p>
+            <p class="mt-1 whitespace-pre-line">{{ deck.notes }}</p>
+          </div>
+        }
+      </section>
+    </aside>
+  </div>
+
+  <hlm-dialog #editDialog="hlmDialog">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg">
+      <form [formGroup]="editForm" (ngSubmit)="saveEdit()" novalidate>
+        <hlm-dialog-header>
+          <h2 hlmDialogTitle>Edit Deck</h2>
+          <p hlmDialogDescription>Rename the Deck, change its Format, or update its notes.</p>
+        </hlm-dialog-header>
+
+        <div class="space-y-4 py-2">
+          @if (editError(); as message) {
+            <p class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
+              {{ message }}
+            </p>
+          }
+
+          <div class="space-y-2">
+            <label hlmLabel for="edit-deck-name">Name</label>
+            <input hlmInput id="edit-deck-name" type="text" formControlName="name" />
+            @if (editForm.controls.name.touched && editForm.controls.name.invalid) {
+              <p class="text-xs text-destructive">A Deck needs a name.</p>
+            }
+          </div>
+
+          <div class="space-y-2">
+            <label hlmLabel for="edit-deck-format">Format</label>
+            <select
+              id="edit-deck-format"
+              class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+              formControlName="format"
+            >
+              @for (format of formatOptions; track format.value) {
+                <option [value]="format.value">{{ format.label }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="space-y-2">
+            <label hlmLabel for="edit-deck-notes">Notes</label>
+            <textarea hlmTextarea id="edit-deck-notes" formControlName="notes" rows="3"></textarea>
+          </div>
+        </div>
+
+        <hlm-dialog-footer>
+          <button hlmBtn variant="outline" type="button" hlmDialogClose>Cancel</button>
+          <button hlmBtn type="submit" [disabled]="editSubmitting()">
+            @if (editSubmitting()) {
+              <hlm-spinner aria-label="Saving Deck" />
+            }
+            {{ editSubmitting() ? 'Saving…' : 'Save Deck' }}
+          </button>
+        </hlm-dialog-footer>
+      </form>
+    </hlm-dialog-content>
+  </hlm-dialog>
+
+  <hlm-dialog #archiveDialog="hlmDialog">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg">
+      <form [formGroup]="archiveForm" (ngSubmit)="archive()" novalidate>
+        <hlm-dialog-header>
+          <h2 hlmDialogTitle>Archive {{ deck.name }}</h2>
+          <p hlmDialogDescription>
+            Archiving keeps the Deck and its records. It disappears from the active Deck list and
+            can be restored later.
+          </p>
+        </hlm-dialog-header>
+
+        <div class="space-y-4 py-2">
+          @if (archiveError(); as message) {
+            <p class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
+              {{ message }}
+            </p>
+          }
+
+          @if (hasAssignedCopies()) {
+            <div class="space-y-2">
+              <label hlmLabel for="archive-destination">Destination for assigned Card Copies</label>
+              <select
+                id="archive-destination"
+                class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+                formControlName="destinationId"
+              >
+                @for (location of destinationOptions(); track location.id) {
+                  <option [value]="location.id">{{ location.name }}</option>
+                }
+              </select>
+              @if (destinationOptions().length === 0) {
+                <p class="text-xs text-destructive">
+                  Create another Location before archiving this Deck.
+                </p>
+              }
+            </div>
+          } @else {
+            <p class="text-sm text-muted-foreground">
+              No Card Copies are assigned to this Deck, so no destination is needed.
+            </p>
+          }
+        </div>
+
+        <hlm-dialog-footer>
+          <button hlmBtn variant="outline" type="button" hlmDialogClose>Cancel</button>
+          <button hlmBtn type="submit" [disabled]="archiveSubmitting()">
+            @if (archiveSubmitting()) {
+              <hlm-spinner aria-label="Archiving Deck" />
+            }
+            {{ archiveSubmitting() ? 'Archiving…' : 'Archive Deck' }}
+          </button>
+        </hlm-dialog-footer>
+      </form>
+    </hlm-dialog-content>
+  </hlm-dialog>
+
+  <hlm-dialog #addDialog="hlmDialog">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-2xl">
+      <hlm-dialog-header>
+        <h2 hlmDialogTitle>
+          {{ addMode() === 'commander' ? 'Add a commander' : 'Add a planned Card' }}
+        </h2>
+        <p hlmDialogDescription>
+          @if (addMode() === 'commander') {
+            Search the catalog and designate the Card. A commander also becomes a planned Slot.
+          } @else {
+            Search the local catalog and add the Card as a planned Slot. Duplicates save with a
+            singleton warning.
+          }
+        </p>
+      </hlm-dialog-header>
+
+      <div class="max-h-[70vh] space-y-4 overflow-y-auto py-2 pe-1">
+        @if (addError(); as message) {
+          <div hlmAlert variant="destructive">
+            <h3 hlmAlertTitle>Card not added</h3>
+            <p hlmAlertDescription>{{ message }}</p>
+          </div>
+        }
+
+        <form class="flex gap-2" [formGroup]="searchForm" (ngSubmit)="searchCards()">
+          <input
+            hlmInput
+            type="search"
+            aria-label="Search Cards"
+            placeholder="Search by name or oracle text…"
+            [formControl]="searchForm.controls.query"
+            [value]="addQuery()"
+            (input)="setQuery($event)"
+          />
+          <button hlmBtn type="submit" [disabled]="addSearching()">
+            @if (addSearching()) {
+              <hlm-spinner aria-label="Searching Cards" />
+            } @else {
+              <ng-icon name="lucideSearch" />
+            }
+            Search
+          </button>
+        </form>
+
+        @if (addSearching()) {
+          <div class="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+            <hlm-spinner aria-label="Preparing the catalog" />
+            Preparing the local catalog…
+          </div>
+        } @else if (addResults().length === 0) {
+          <p class="py-6 text-center text-sm text-muted-foreground">
+            Search the catalog to see Cards.
+          </p>
+        } @else {
+          <ul class="divide-y divide-border rounded-lg border border-border">
+            @for (item of addResults(); track item.card.id) {
+              <li class="flex items-start gap-3 px-3 py-2.5">
+                <div class="min-w-0 flex-1">
+                  <p class="font-medium">{{ item.card.name }}</p>
+                  <p class="text-sm text-muted-foreground">
+                    {{ item.card.manaCost ?? '—' }} · {{ item.card.typeLine ?? 'Unknown type' }} ·
+                    {{
+                      item.card.colorIdentity.length === 0
+                        ? 'Colorless'
+                        : item.card.colorIdentity.join('')
+                    }}
+                  </p>
+                  @if (item.card.oracleText) {
+                    <p class="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                      {{ item.card.oracleText }}
+                    </p>
+                  }
+                </div>
+                <button
+                  hlmBtn
+                  size="sm"
+                  type="button"
+                  [disabled]="addSubmitting() !== null"
+                  (click)="addCard(item)"
+                >
+                  @if (addSubmitting() === item.card.id) {
+                    <hlm-spinner aria-label="Adding Card" />
+                  } @else {
+                    <ng-icon name="lucidePlus" />
+                  }
+                  Add
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+
+      <hlm-dialog-footer>
+        <button hlmBtn variant="outline" type="button" hlmDialogClose>Close</button>
+      </hlm-dialog-footer>
+    </hlm-dialog-content>
+  </hlm-dialog>
+}
