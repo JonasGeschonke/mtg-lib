@@ -16,6 +16,7 @@ import {
   lucideLibrary,
   lucideLogOut,
   lucideMenu,
+  lucideSearch,
   lucideSettings,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -24,6 +25,7 @@ import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmSheetImports } from '@spartan-ng/helm/sheet';
 import { AuthService } from '../../../core/auth/auth.service';
 import { AppConfigService } from '../../../core/runtime-config/app-config.service';
+import { CommandPalette } from '../command-palette/command-palette';
 import { NavLinks } from '../nav-links/nav-links';
 
 @Component({
@@ -32,6 +34,7 @@ import { NavLinks } from '../nav-links/nav-links';
     RouterOutlet,
     NgIcon,
     NavLinks,
+    CommandPalette,
     HlmButtonImports,
     HlmDialogImports,
     HlmDropdownMenuImports,
@@ -45,9 +48,13 @@ import { NavLinks } from '../nav-links/nav-links';
       lucideLibrary,
       lucideLogOut,
       lucideMenu,
+      lucideSearch,
       lucideSettings,
     }),
   ],
+  host: {
+    '(document:keydown)': 'onKeydown($event)',
+  },
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './app-shell.html',
 })
@@ -60,6 +67,7 @@ export class AppShell {
   readonly config = this._configService.config;
 
   private readonly _configDialog = viewChild.required<HlmDialog>('configDialog');
+  private readonly _palette = viewChild.required<CommandPalette>('palette');
 
   constructor() {
     // Session expiry or sign-out in another tab should not leave the shell
@@ -73,6 +81,19 @@ export class AppShell {
 
   openConfigDialog(): void {
     this._configDialog().open();
+  }
+
+  openPalette(): void {
+    this._palette().open();
+  }
+
+  onKeydown(event: KeyboardEvent): void {
+    if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey)) {
+      return;
+    }
+
+    event.preventDefault();
+    this.openPalette();
   }
 
   async copyConfigSummary(): Promise<void> {

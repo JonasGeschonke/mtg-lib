@@ -103,6 +103,31 @@ export interface CatalogIndexResult {
   readonly facets: CatalogFacets;
 }
 
+/** A Card match shown by the command palette. */
+export interface PaletteCardHit {
+  readonly id: string;
+  readonly name: string;
+  readonly typeLine: string | null;
+  readonly ownedCopies: number;
+}
+
+/** One specific Card Copy match shown by the command palette. */
+export interface PaletteCopyHit {
+  readonly id: string;
+  readonly cardId: string;
+  readonly cardName: string;
+  readonly locationName: string | null;
+  readonly finish: CardFinish | null;
+  readonly condition: CardCondition | null;
+  readonly language: string | null;
+  readonly proxy: boolean;
+}
+
+export interface CatalogPaletteResult {
+  readonly cards: PaletteCardHit[];
+  readonly copies: PaletteCopyHit[];
+}
+
 const EMPTY_FACETS: CatalogFacets = {
   sets: [],
   rarities: [],
@@ -291,6 +316,62 @@ export function searchCatalogIndex(
     total: filtered.length,
     facets: buildFacets(filtered, matchingCopies, index.locations),
   };
+}
+
+/**
+ * Searches the same browser index for the command palette. Cards match by name, type, or text;
+ * copies surface the physical items behind the matching Cards. No server filtering is involved.
+ */
+export function searchCatalogPalette(
+  index: CatalogIndex,
+  query: string,
+  limit = 8,
+): CatalogPaletteResult {
+  const terms = queryTerms(query);
+  if (terms.length === 0) return { cards: [], copies: [] };
+
+  const matched = index.cards.filter((card) => matchesTerms(card.searchText, terms));
+  const ranked = [...matched].sort((left, right) => {
+    const rank = paletteRank(left, terms) - paletteRank(right, terms);
+    return rank || left.name.toLowerCase().localeCompare(right.name.toLowerCase());
+  });
+
+  const cards = ranked.slice(0, limit).map((card) => ({
+    id: card.id,
+    name: card.name,
+    typeLine: card.typeLine,
+    ownedCopies: index.ownedByCard.get(card.id) ?? 0,
+  }));
+
+  const locationNames = new Map(index.locations.map((location) => [location.id, location.name]));
+  const copies: PaletteCopyHit[] = [];
+  for (const card of ranked) {
+    if (copies.length >= limit) break;
+    for (const copy of index.copiesByCard.get(card.id) ?? []) {
+      if (copies.length >= limit) break;
+      copies.push({
+        id: copy.id,
+        cardId: copy.cardId,
+        cardName: card.name,
+        locationName: locationNames.get(copy.locationId) ?? null,
+        finish: copy.finish,
+        condition: copy.condition,
+        language: copy.language,
+        proxy: copy.proxy,
+      });
+    }
+  }
+
+  return { cards, copies };
+}
+
+function paletteRank(card: IndexedCard, terms: readonly string[]): number {
+  const name = card.name.toLowerCase();
+  const query = terms.join(' ');
+  if (name === query) return 0;
+  if (name.startsWith(query)) return 1;
+  if (terms.every((term) => name.includes(term))) return 2;
+  return 3;
 }
 
 interface CopyFilterValues {
