@@ -57,6 +57,34 @@
 
         <button
           hlmBtn
+          variant="outline"
+          size="sm"
+          type="button"
+          class="hidden gap-2 sm:flex"
+          (click)="openPalette()"
+        >
+          <ng-icon name="lucideSearch" />
+          <span>Search</span>
+          <kbd
+            class="rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+          >
+            ⌘K
+          </kbd>
+        </button>
+        <button
+          hlmBtn
+          variant="ghost"
+          size="icon"
+          type="button"
+          class="sm:hidden"
+          aria-label="Search and navigate"
+          (click)="openPalette()"
+        >
+          <ng-icon name="lucideSearch" />
+        </button>
+
+        <button
+          hlmBtn
           variant="ghost"
           size="icon"
           type="button"
@@ -88,6 +116,8 @@
       <router-outlet />
     </main>
   </div>
+
+  <app-command-palette #palette />
 
   <hlm-dialog #configDialog="hlmDialog">
     <hlm-dialog-content *hlmDialogPortal="let ctx">
