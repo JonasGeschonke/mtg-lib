@@ -41,8 +41,8 @@ In the project dashboard:
    then cannot be delivered, and the app has no link that requests them.
 3. Keep email/password enabled; it is the only provider the app uses.
 
-Set the same settings again if the project is recreated. A parity smoke test for the Cloud path
-is tracked in the deployment issue.
+Set the same settings again if the project is recreated. The parity smoke test that exercises the
+Cloud path is documented in [Deployment](deployment.md#smoke-test).
 
 ## Bootstrap the first Administrator
 
