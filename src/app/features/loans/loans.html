@@ -1,0 +1,269 @@
+<app-page-header
+  title="Loans"
+  description="Card Copies lent between Users. Custody moves with the Loan; ownership never changes."
+>
+  <button hlmBtn variant="outline" type="button" (click)="reset()">
+    <ng-icon name="lucideX" />
+    Reset filters
+  </button>
+  <button hlmBtn type="button" (click)="openCreate()">
+    <ng-icon name="lucidePlus" />
+    New Loan
+  </button>
+</app-page-header>
+
+<div class="mt-6 space-y-4 rounded-xl border border-border bg-card p-4">
+  <form class="flex flex-col gap-3 lg:flex-row lg:items-end" (submit)="onSubmit($event)">
+    <div class="flex-1 space-y-2">
+      <label hlmLabel for="loan-query">Search Loans</label>
+      <input
+        hlmInput
+        id="loan-query"
+        type="search"
+        placeholder="User or Card name…"
+        [value]="filters().q"
+        (input)="setQuery($event)"
+      />
+    </div>
+
+    <div class="space-y-2">
+      <label hlmLabel for="loan-state">State</label>
+      <select
+        id="loan-state"
+        class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+        [value]="filters().state"
+        (change)="setState($event)"
+      >
+        <option value="active">Active</option>
+        <option value="returned">Returned</option>
+        <option value="all">All</option>
+      </select>
+    </div>
+
+    <div class="space-y-2">
+      <label hlmLabel for="loan-role">Role</label>
+      <select
+        id="loan-role"
+        class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+        [value]="filters().role"
+        (change)="setRole($event)"
+      >
+        <option value="all">Everyone</option>
+        <option value="lent">Lent by me</option>
+        <option value="borrowed">Borrowed by me</option>
+      </select>
+    </div>
+
+    <button hlmBtn type="submit">
+      <ng-icon name="lucideSearch" />
+      Search
+    </button>
+  </form>
+</div>
+
+<div class="mt-6">
+  @if (loading()) {
+    <app-loading-state label="Loading Loans…" />
+  } @else if (errorMessage(); as message) {
+    <app-error-state
+      title="Loans could not be loaded"
+      [message]="message"
+      [showRetry]="true"
+      (retry)="load()"
+    />
+  } @else if (loans().length === 0) {
+    <app-empty-state
+      icon="lucideHandshake"
+      title="No Loans match"
+      description="Lend Card Copies to another User to move them out of your binder without changing their Owner. Returned Loans stay in the history."
+    />
+  } @else {
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <p class="text-sm text-muted-foreground">
+        {{ total() }} {{ total() === 1 ? 'Loan' : 'Loans' }} · {{ stateLabel(filters().state) }} ·
+        {{ roleLabel(filters().role) }}
+      </p>
+    </div>
+
+    <ul class="space-y-3">
+      @for (loan of loans(); track loan.id) {
+        <li>
+          <a
+            [routerLink]="['/loans', loan.id]"
+            class="block rounded-xl border border-border bg-card p-4 transition-colors hover:bg-muted/40"
+          >
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span hlmBadge [variant]="loan.state === 'active' ? 'secondary' : 'outline'">
+                    {{ loan.state === 'active' ? 'Active' : 'Returned' }}
+                  </span>
+                  <span hlmBadge variant="outline">{{ loanLabel(loan) }}</span>
+                  <ng-icon name="lucideArrowLeftRight" class="text-muted-foreground" />
+                  <p class="font-semibold">
+                    {{ loan.owner.displayName ?? 'Unknown User' }}
+                    <span class="text-muted-foreground">→</span>
+                    {{ loan.custodian.displayName ?? 'Unknown User' }}
+                  </p>
+                </div>
+                <p class="mt-1 text-sm text-muted-foreground">
+                  {{ loan.itemCount }}
+                  {{ loan.itemCount === 1 ? 'Card Copy' : 'Card Copies' }}
+                  @if (loan.state === 'active') {
+                    · {{ loan.outstandingCount }} outstanding
+                  }
+                </p>
+              </div>
+
+              <div class="text-right text-xs text-muted-foreground">
+                <p>Lent {{ loan.loanedAt | date: 'medium' }}</p>
+                @if (loan.returnedAt) {
+                  <p>Returned {{ loan.returnedAt | date: 'medium' }}</p>
+                }
+              </div>
+            </div>
+
+            <div class="mt-3 flex flex-wrap gap-1.5">
+              @for (item of loan.items; track item.copyId) {
+                <span hlmBadge [variant]="item.returnedAt ? 'outline' : 'secondary'">
+                  {{ item.cardName }}
+                  @if (item.returnedAt) {
+                    <span class="text-muted-foreground">· returned</span>
+                  }
+                </span>
+              }
+            </div>
+
+            @if (loan.note) {
+              <p class="mt-2 text-sm text-muted-foreground">{{ loan.note }}</p>
+            }
+          </a>
+        </li>
+      }
+    </ul>
+  }
+</div>
+
+<hlm-dialog #createDialog="hlmDialog">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-2xl">
+    <form (ngSubmit)="create()" novalidate>
+      <hlm-dialog-header>
+        <h2 hlmDialogTitle>Lend Card Copies</h2>
+        <p hlmDialogDescription>
+          Custody moves to the borrower and the Card Copies move to the chosen Location. You stay
+          the Owner, and the borrower cannot lend them onward.
+        </p>
+      </hlm-dialog-header>
+
+      <div class="max-h-[70vh] space-y-4 overflow-y-auto py-2 pe-1">
+        @if (formError(); as message) {
+          <p class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
+            {{ message }}
+          </p>
+        }
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div class="space-y-2">
+            <label hlmLabel for="loan-borrower">Borrower</label>
+            <select
+              id="loan-borrower"
+              class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+              [formControl]="form.controls.borrowerId"
+            >
+              <option value="">Choose a User</option>
+              @for (person of borrowerOptions(); track person.id) {
+                <option [value]="person.id">{{ person.displayName ?? person.id }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="space-y-2">
+            <label hlmLabel for="loan-destination">Destination</label>
+            <select
+              id="loan-destination"
+              class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+              [formControl]="form.controls.destinationId"
+            >
+              <option value="">Choose a Location</option>
+              @for (location of locations(); track location.id) {
+                <option [value]="location.id">{{ location.name }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label hlmLabel for="loan-copy-query">Card Copies</label>
+            <span class="text-xs text-muted-foreground"> {{ selectedCount() }} selected </span>
+          </div>
+          <input
+            hlmInput
+            id="loan-copy-query"
+            type="search"
+            placeholder="Filter your Card Copies…"
+            [value]="copyQuery()"
+            (input)="setCopyQuery($event)"
+          />
+        </div>
+
+        @if (optionsLoading()) {
+          <div class="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+            <hlm-spinner aria-label="Loading Card Copies" />
+            Loading Card Copies…
+          </div>
+        } @else if (filteredCopies().length === 0) {
+          <p
+            class="rounded-md border border-border bg-muted/30 px-3 py-6 text-center text-sm text-muted-foreground"
+          >
+            No Card Copies are available to lend. A Card Copy must be active, currently with you,
+            and not already on a Loan.
+          </p>
+        } @else {
+          <ul class="divide-y divide-border rounded-md border border-border">
+            @for (copy of filteredCopies(); track copy.id) {
+              <li>
+                <label class="flex cursor-pointer items-start gap-3 px-3 py-2.5 hover:bg-muted/40">
+                  <input
+                    type="checkbox"
+                    class="mt-1 size-4 accent-primary"
+                    [checked]="isSelected(copy.id)"
+                    (change)="toggleCopy(copy.id)"
+                  />
+                  <span class="min-w-0">
+                    <span class="block font-medium">{{ copy.cardName }}</span>
+                    <span class="block text-xs text-muted-foreground">
+                      {{ copySummary(copy) }} · {{ copy.location.name }}
+                    </span>
+                  </span>
+                </label>
+              </li>
+            }
+          </ul>
+        }
+
+        <div class="space-y-2">
+          <label hlmLabel for="loan-note">Note</label>
+          <textarea
+            hlmTextarea
+            id="loan-note"
+            rows="2"
+            placeholder="Optional, e.g. Friday night Commander"
+            [formControl]="form.controls.note"
+          ></textarea>
+        </div>
+      </div>
+
+      <hlm-dialog-footer>
+        <button hlmBtn variant="outline" type="button" (click)="closeCreate()">Cancel</button>
+        <button hlmBtn type="submit" [disabled]="submitting()">
+          @if (submitting()) {
+            <hlm-spinner aria-label="Recording Loan" />
+          }
+          <ng-icon name="lucideHandshake" />
+          {{ submitting() ? 'Recording…' : 'Record Loan' }}
+        </button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>

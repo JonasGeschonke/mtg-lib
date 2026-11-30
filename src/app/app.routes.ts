@@ -47,6 +47,17 @@ export const routes: Routes = [
         loadComponent: () => import('./features/collection/collection').then((m) => m.Collection),
       },
       {
+        path: 'loans/:id',
+        title: 'Loan · MTG Library',
+        loadComponent: () =>
+          import('./features/loans/loan-detail/loan-detail').then((m) => m.LoanDetailPage),
+      },
+      {
+        path: 'loans',
+        title: 'Loans · MTG Library',
+        loadComponent: () => import('./features/loans/loans').then((m) => m.Loans),
+      },
+      {
         path: 'decks/:id',
         title: 'Deck · MTG Library',
         loadComponent: () =>
