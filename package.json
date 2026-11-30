@@ -14,6 +14,7 @@
     "typecheck:sync": "tsc -p tsconfig.sync.json --noEmit",
     "sync:catalog": "bun scripts/scryfall-sync.ts",
     "bootstrap:admin": "bun scripts/bootstrap-admin.ts",
+    "smoke:test": "bun scripts/smoke-test.ts",
     "config:ensure": "bun scripts/config.mjs ensure",
     "config:local": "bun scripts/config.mjs local",
     "format": "prettier --write .",
