@@ -65,6 +65,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/locations/locations').then((m) => m.Locations),
       },
       {
+        path: 'l/:id',
+        title: 'Opening Location · MTG Library',
+        loadComponent: () => import('./features/scan/scan-landing').then((m) => m.ScanLanding),
+      },
+      {
         path: 'admin/users',
         title: 'Users · MTG Library',
         canActivate: [administratorGuard],

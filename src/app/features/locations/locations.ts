@@ -9,7 +9,7 @@ import {
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideFolderTree, lucidePlus } from '@ng-icons/lucide';
+import { lucideFolderTree, lucidePlus, lucideQrCode } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -29,6 +29,7 @@ import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
 import { LoadingState } from '../../shared/ui/loading-state/loading-state';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
+import { LabelExportPanel } from '../../shared/labels/label-export';
 
 @Component({
   selector: 'app-locations',
@@ -46,8 +47,9 @@ import { PageHeader } from '../../shared/ui/page-header/page-header';
     ErrorState,
     LoadingState,
     PageHeader,
+    LabelExportPanel,
   ],
-  providers: [provideIcons({ lucideFolderTree, lucidePlus })],
+  providers: [provideIcons({ lucideFolderTree, lucidePlus, lucideQrCode })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './locations.html',
 })
@@ -55,6 +57,7 @@ export class Locations {
   private readonly _locations = inject(LocationService);
   private readonly _formBuilder = inject(NonNullableFormBuilder);
   private readonly _createDialog = viewChild.required<HlmDialog>('createDialog');
+  private readonly _labelDialog = viewChild.required<HlmDialog>('labelDialog');
 
   readonly nodes = signal<LocationNode[]>([]);
   readonly loading = signal(true);
@@ -64,6 +67,9 @@ export class Locations {
 
   readonly locationTypes = LOCATION_TYPES;
   readonly treeRows = computed<LocationTreeRow[]>(() => flattenLocationTree(this.nodes()));
+  readonly labelTargets = computed(() =>
+    this.nodes().map((node) => ({ id: node.id, name: node.name })),
+  );
   readonly totalCopies = computed(() =>
     this.nodes().reduce((total, node) => total + node.activeDirectCopies, 0),
   );
@@ -100,6 +106,10 @@ export class Locations {
     this.form.reset({ name: '', locationType: '', parentId: '' });
     this.formError.set(null);
     this._createDialog().open();
+  }
+
+  openLabels(): void {
+    this._labelDialog().open();
   }
 
   closeCreate(): void {

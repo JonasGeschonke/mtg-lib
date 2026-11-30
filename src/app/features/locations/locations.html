@@ -2,6 +2,10 @@
   title="Locations"
   description="The places that hold your Card Copies, as a tree. Decks are leaf Locations."
 >
+  <button hlmBtn variant="outline" type="button" (click)="openLabels()">
+    <ng-icon name="lucideQrCode" />
+    Labels
+  </button>
   <button hlmBtn type="button" (click)="openCreate()">
     <ng-icon name="lucidePlus" />
     New Location
@@ -80,6 +84,24 @@
         </button>
       </hlm-dialog-footer>
     </form>
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<hlm-dialog #labelDialog="hlmDialog">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-xl">
+    <hlm-dialog-header>
+      <h2 hlmDialogTitle>QR Labels</h2>
+      <p hlmDialogDescription>
+        Choose the Locations and Decks to include, then download one label or an A4/Letter batch
+        sheet. Each label opens its Location after sign-in.
+      </p>
+    </hlm-dialog-header>
+
+    <app-label-export [targets]="labelTargets()" [allowSelection]="true" />
+
+    <hlm-dialog-footer>
+      <button hlmBtn variant="outline" type="button" (click)="labelDialog.close()">Close</button>
+    </hlm-dialog-footer>
   </hlm-dialog-content>
 </hlm-dialog>
 
