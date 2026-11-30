@@ -43,30 +43,78 @@
           class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-4 py-3"
         >
           <div>
-            <h2 class="font-semibold tracking-tight">Planned Slots</h2>
+            <h2 class="font-semibold tracking-tight">Cards</h2>
             <p class="text-sm text-muted-foreground">
-              {{ cardCount() }} including commanders. Copy assignment comes later.
+              {{ presentLabel() }} · {{ cardCount() }} planned including commanders.
             </p>
           </div>
           @if (!isArchived()) {
-            <button hlmBtn size="sm" type="button" (click)="openAdd('slot')">
-              <ng-icon name="lucidePlus" />
-              Add Card
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button hlmBtn size="sm" variant="outline" type="button" (click)="openAssign(null)">
+                <ng-icon name="lucidePackage" />
+                Assign copies
+              </button>
+              <button hlmBtn size="sm" type="button" (click)="openAdd('slot')">
+                <ng-icon name="lucidePlus" />
+                Add Card
+              </button>
+            </div>
           }
         </header>
+
+        <div class="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
+          <button
+            hlmBtn
+            size="sm"
+            [variant]="presenceFilter() === 'all' ? 'secondary' : 'ghost'"
+            type="button"
+            (click)="setPresenceFilter('all')"
+          >
+            All <span class="ms-1 text-xs text-muted-foreground">{{ deck.slots.length }}</span>
+          </button>
+          <button
+            hlmBtn
+            size="sm"
+            [variant]="presenceFilter() === 'present' ? 'secondary' : 'ghost'"
+            type="button"
+            (click)="setPresenceFilter('present')"
+          >
+            Present <span class="ms-1 text-xs text-muted-foreground">{{ presentCount() }}</span>
+          </button>
+          <button
+            hlmBtn
+            size="sm"
+            [variant]="presenceFilter() === 'missing' ? 'secondary' : 'ghost'"
+            type="button"
+            (click)="setPresenceFilter('missing')"
+          >
+            Missing <span class="ms-1 text-xs text-muted-foreground">{{ missingCount() }}</span>
+          </button>
+        </div>
 
         @if (deck.slots.length === 0) {
           <div class="px-4 py-10 text-center text-sm text-muted-foreground">
             No Cards planned yet. Add a commander or the first Slot.
           </div>
+        } @else if (filteredSlots().length === 0) {
+          <div class="px-4 py-10 text-center text-sm text-muted-foreground">
+            No {{ presenceFilter() === 'present' ? 'present' : 'missing' }} Cards in this Deck.
+          </div>
         } @else {
           <ul class="divide-y divide-border">
-            @for (slot of deck.slots; track slot.id) {
+            @for (slot of filteredSlots(); track slot.id) {
               <li class="flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-3">
                 <div class="min-w-0 flex-1">
                   <div class="flex flex-wrap items-center gap-2">
                     <p class="font-medium">{{ slot.cardName }}</p>
+                    @if (isPresent(slot)) {
+                      <span hlmBadge variant="secondary" class="gap-1">
+                        <ng-icon name="lucidePackage" />
+                        Present
+                      </span>
+                    } @else {
+                      <span hlmBadge variant="outline" class="gap-1">Missing</span>
+                    }
                     @if (isCommander(slot)) {
                       <span hlmBadge variant="secondary" class="gap-1">
                         <ng-icon name="lucideCheck" />
@@ -84,22 +132,52 @@
                     {{ slot.manaCost ?? '—' }} · {{ slot.typeLine ?? 'Unknown type' }} ·
                     {{ identityLabel(slot) }}
                   </p>
+                  @if (copySummary(slot); as summary) {
+                    <p class="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                      <ng-icon name="lucideMapPin" />
+                      {{ summary }}
+                    </p>
+                  }
                   @if (slot.note) {
                     <p class="mt-1 text-xs text-muted-foreground">{{ slot.note }}</p>
                   }
                 </div>
                 @if (!isArchived()) {
-                  <button
-                    hlmBtn
-                    variant="ghost"
-                    size="icon"
-                    type="button"
-                    [attr.aria-label]="'Remove ' + slot.cardName"
-                    title="Remove planned Slot"
-                    (click)="removeSlot(slot)"
-                  >
-                    <ng-icon name="lucideX" />
-                  </button>
+                  <div class="flex items-center gap-1">
+                    @if (isPresent(slot)) {
+                      <button
+                        hlmBtn
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        (click)="openUnassign(slot)"
+                      >
+                        Unassign
+                      </button>
+                    } @else {
+                      <button
+                        hlmBtn
+                        variant="outline"
+                        size="sm"
+                        type="button"
+                        (click)="openAssign(slot)"
+                      >
+                        <ng-icon name="lucidePackage" />
+                        Assign
+                      </button>
+                    }
+                    <button
+                      hlmBtn
+                      variant="ghost"
+                      size="icon"
+                      type="button"
+                      [attr.aria-label]="'Remove ' + slot.cardName"
+                      title="Remove planned Slot"
+                      (click)="removeSlot(slot)"
+                    >
+                      <ng-icon name="lucideX" />
+                    </button>
+                  </div>
                 }
               </li>
             }
@@ -209,7 +287,15 @@
             <dd>{{ counts()?.cards ?? 0 }}</dd>
           </div>
           <div class="flex justify-between gap-3">
-            <dt class="text-muted-foreground">Planned Slots</dt>
+            <dt class="text-muted-foreground">Present</dt>
+            <dd>{{ counts()?.assignedSlots ?? 0 }}</dd>
+          </div>
+          <div class="flex justify-between gap-3">
+            <dt class="text-muted-foreground">Missing</dt>
+            <dd>{{ counts()?.plannedSlots ?? 0 }}</dd>
+          </div>
+          <div class="flex justify-between gap-3">
+            <dt class="text-muted-foreground">Slots</dt>
             <dd>{{ counts()?.slots ?? 0 }}</dd>
           </div>
           <div class="flex justify-between gap-3">
@@ -441,6 +527,193 @@
 
       <hlm-dialog-footer>
         <button hlmBtn variant="outline" type="button" hlmDialogClose>Close</button>
+      </hlm-dialog-footer>
+    </hlm-dialog-content>
+  </hlm-dialog>
+
+  <hlm-dialog #assignDialog="hlmDialog">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-3xl">
+      <hlm-dialog-header>
+        <h2 hlmDialogTitle>
+          {{ assignTargetSlotId() === null ? 'Assign Card Copies' : 'Assign a Card Copy' }}
+        </h2>
+        <p hlmDialogDescription>
+          Choose a physical copy for each planned Slot. Search and filter by Location to assign a
+          whole batch. A copy that another Deck holds moves only after you confirm.
+        </p>
+      </hlm-dialog-header>
+
+      <div class="max-h-[70vh] space-y-4 overflow-y-auto py-2 pe-1">
+        @if (assignError(); as message) {
+          <div hlmAlert variant="destructive">
+            <h3 hlmAlertTitle>Card Copy not assigned</h3>
+            <p hlmAlertDescription>{{ message }}</p>
+          </div>
+        }
+
+        <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_14rem]">
+          <input
+            hlmInput
+            type="search"
+            aria-label="Filter available Card Copies"
+            placeholder="Filter by Card, set, or collector number…"
+            [value]="assignQuery()"
+            (input)="setAssignQuery($event)"
+          />
+          <select
+            aria-label="Filter available Card Copies by Location"
+            class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+            [value]="assignLocationId()"
+            (change)="setAssignLocation($event)"
+          >
+            <option value="">Any Location</option>
+            @for (location of assignLocationOptions(); track location.id) {
+              <option [value]="location.id">{{ location.name }}</option>
+            }
+          </select>
+        </div>
+
+        @if (assignLoading()) {
+          <div class="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+            <hlm-spinner aria-label="Loading Card Copies" />
+            Loading available Card Copies…
+          </div>
+        } @else if (assignableSlots().length === 0) {
+          <p class="py-6 text-center text-sm text-muted-foreground">
+            Every Slot in this Deck already has a physical Card Copy.
+          </p>
+        } @else {
+          <ul class="space-y-3">
+            @for (slot of assignableSlots(); track slot.id) {
+              <li class="rounded-lg border border-border px-3 py-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <p class="font-medium">{{ slot.cardName }}</p>
+                  @if (isCommander(slot)) {
+                    <span hlmBadge variant="secondary" class="gap-1">
+                      <ng-icon name="lucideCheck" />
+                      Commander
+                    </span>
+                  }
+                </div>
+                @if (candidatesForSlot(slot); as candidates) {
+                  @if (candidates.length === 0) {
+                    <p class="mt-2 text-sm text-muted-foreground">
+                      No matching Card Copy in the selected Location.
+                    </p>
+                  } @else {
+                    <select
+                      class="mt-2 h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+                      [attr.aria-label]="'Card Copy for ' + slot.cardName"
+                      [value]="selectedCopyId(slot.id)"
+                      (change)="selectCopy(slot.id, $any($event.target).value)"
+                    >
+                      <option value="">Choose a Card Copy</option>
+                      @for (candidate of candidates; track candidate.id) {
+                        <option [value]="candidate.id">{{ copyLabel(candidate) }}</option>
+                      }
+                    </select>
+                  }
+                }
+              </li>
+            }
+          </ul>
+        }
+      </div>
+
+      <hlm-dialog-footer>
+        <button hlmBtn variant="outline" type="button" hlmDialogClose>Cancel</button>
+        <button
+          hlmBtn
+          type="button"
+          [disabled]="assignSubmitting() || assignSelectionEntries().length === 0"
+          (click)="requestAssign()"
+        >
+          @if (assignSubmitting()) {
+            <hlm-spinner aria-label="Assigning Card Copies" />
+          }
+          {{ assignSubmitting() ? 'Assigning…' : 'Assign selected' }}
+        </button>
+      </hlm-dialog-footer>
+    </hlm-dialog-content>
+  </hlm-dialog>
+
+  <hlm-alert-dialog #conflictDialog="hlmAlertDialog">
+    <hlm-alert-dialog-content *hlmAlertDialogPortal="let ctx" size="sm">
+      <hlm-alert-dialog-header>
+        <h2 hlmAlertDialogTitle>Move Card Copies from another Deck?</h2>
+        <p hlmAlertDialogDescription>
+          These copies currently belong to another Deck. Confirming moves them and records a
+          Movement for each copy.
+        </p>
+      </hlm-alert-dialog-header>
+
+      <ul class="space-y-2 py-2 text-sm">
+        @for (conflict of assignConflicts(); track conflict.slotId) {
+          <li class="rounded-md border border-amber-600/30 bg-amber-500/10 px-3 py-2">
+            <span class="font-medium">{{ conflict.copy.cardName }}</span>
+            — move from {{ conflict.fromDeck }} to {{ deck.name }}?
+          </li>
+        }
+      </ul>
+
+      <hlm-alert-dialog-footer>
+        <button hlmAlertDialogCancel type="button">Cancel</button>
+        <button
+          hlmAlertDialogAction
+          type="button"
+          [disabled]="assignSubmitting()"
+          (click)="confirmAssign()"
+        >
+          @if (assignSubmitting()) {
+            <hlm-spinner aria-label="Moving Card Copies" />
+          }
+          {{ assignSubmitting() ? 'Moving…' : 'Move and assign' }}
+        </button>
+      </hlm-alert-dialog-footer>
+    </hlm-alert-dialog-content>
+  </hlm-alert-dialog>
+
+  <hlm-dialog #unassignDialog="hlmDialog">
+    <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg">
+      <hlm-dialog-header>
+        <h2 hlmDialogTitle>Unassign {{ unassignTarget()?.cardName }}</h2>
+        <p hlmDialogDescription>
+          The Deck Slot becomes planned again. Choose a Location for the physical copy, or keep it
+          where it is.
+        </p>
+      </hlm-dialog-header>
+
+      <div class="space-y-4 py-2">
+        @if (unassignError(); as message) {
+          <p class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
+            {{ message }}
+          </p>
+        }
+
+        <div class="space-y-2">
+          <label hlmLabel for="unassign-destination">Destination</label>
+          <select
+            id="unassign-destination"
+            class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+            [value]="unassignDestinationId()"
+            (change)="setUnassignDestination($event)"
+          >
+            <option value="">Keep in the current Location (the Deck)</option>
+            @for (location of unassignDestinations(); track location.id) {
+              <option [value]="location.id">Move to {{ location.name }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      <hlm-dialog-footer>
+        <button hlmBtn variant="outline" type="button" hlmDialogClose>Cancel</button>
+        <button hlmBtn type="button" [disabled]="unassignSubmitting()" (click)="unassign()">
+          @if (unassignSubmitting()) {
+            <hlm-spinner aria-label="Unassigning Card Copy" />
+          }
+          {{ unassignSubmitting() ? 'Unassigning…' : 'Unassign' }}
+        </button>
       </hlm-dialog-footer>
     </hlm-dialog-content>
   </hlm-dialog>
