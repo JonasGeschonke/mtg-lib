@@ -1,6 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { SupabaseService } from '../supabase/supabase.service';
-import { DeckService, colorIdentityLabel, formatCardCount, warningCodeLabel } from './deck.service';
+import {
+  DeckService,
+  colorIdentityLabel,
+  formatCardCount,
+  warningCodeLabel,
+  isPresentSlot,
+  assignedCopyLabel,
+} from './deck.service';
 
 function configure(client: unknown): DeckService {
   TestBed.configureTestingModule({
@@ -102,5 +109,75 @@ describe('DeckService', () => {
       target_id: 'deck-1',
       destination_id: 'location-1',
     });
+  });
+
+  it('lists Card Copy candidates for a Deck', async () => {
+    const candidates = [{ id: 'copy-1', cardId: 'card-1' }];
+    const rpc = vi.fn().mockResolvedValue({ data: candidates, error: null });
+    const service = configure({ rpc });
+
+    await expect(service.listCopyCandidates('deck-1')).resolves.toEqual(candidates);
+    expect(rpc).toHaveBeenCalledWith('list_deck_copy_candidates', { target_deck_id: 'deck-1' });
+  });
+
+  it('assigns one copy and forwards the conflict confirmation', async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: { id: 'deck-1' }, error: null });
+    const service = configure({ rpc });
+
+    await service.assignSlot('slot-1', 'copy-1', true);
+    expect(rpc).toHaveBeenCalledWith('assign_deck_slot', {
+      target_slot_id: 'slot-1',
+      target_copy_id: 'copy-1',
+      confirm_conflict: true,
+    });
+  });
+
+  it('assigns several copies in one call', async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: { id: 'deck-1' }, error: null });
+    const service = configure({ rpc });
+
+    await service.assignSlots('deck-1', [{ slotId: 'slot-1', copyId: 'copy-1' }]);
+    expect(rpc).toHaveBeenCalledWith('assign_deck_slots', {
+      target_deck_id: 'deck-1',
+      assignments: [{ slotId: 'slot-1', copyId: 'copy-1' }],
+      confirm_conflict: false,
+    });
+  });
+
+  it('unassigns a Slot with an optional destination', async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: { id: 'deck-1' }, error: null });
+    const service = configure({ rpc });
+
+    await service.unassignSlot('slot-1', null);
+    expect(rpc).toHaveBeenCalledWith('unassign_deck_slot', {
+      target_slot_id: 'slot-1',
+      destination_id: null,
+    });
+  });
+});
+
+describe('Deck copy helpers', () => {
+  const slot = {
+    id: 'slot-1',
+    state: 'assigned' as const,
+    copyId: 'copy-1',
+  } as Parameters<typeof isPresentSlot>[0];
+
+  it('treats only assigned Slots as physically present', () => {
+    expect(isPresentSlot(slot)).toBe(true);
+    expect(isPresentSlot({ ...slot, state: 'planned', copyId: null })).toBe(false);
+  });
+
+  it('labels an assigned copy with its printing and finish', () => {
+    expect(
+      assignedCopyLabel({
+        id: 'copy-1',
+        finish: 'foil',
+        condition: 'LP',
+        language: 'en',
+        isProxy: false,
+        printing: { id: 'printing-1', setCode: 'cmr', setName: null, collectorNumber: '12' },
+      }),
+    ).toBe('CMR · 12 · foil · LP');
   });
 });

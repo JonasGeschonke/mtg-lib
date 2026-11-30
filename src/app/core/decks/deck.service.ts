@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import type { CardCondition, CardFinish } from '../catalog/catalog-search.service';
 import { SupabaseService } from '../supabase/supabase.service';
 
 export type DeckFormat = 'commander';
@@ -43,13 +44,57 @@ export interface DeckCardSummary {
   readonly alsoPlannedIn: DeckRef[];
 }
 
+export interface AssignedPrinting {
+  readonly id: string;
+  readonly setCode: string;
+  readonly setName: string | null;
+  readonly collectorNumber: string;
+}
+
+/** The physical Card Copy behind an assigned Deck Slot. */
+export interface AssignedCopy {
+  readonly id: string;
+  readonly finish: CardFinish | null;
+  readonly condition: CardCondition | null;
+  readonly language: string | null;
+  readonly isProxy: boolean;
+  readonly printing: AssignedPrinting | null;
+}
+
 export interface DeckSlot extends DeckCardSummary {
   readonly id: string;
   readonly state: DeckSlotState;
   readonly copyId: string | null;
+  readonly assignedCopy: AssignedCopy | null;
   readonly note: string | null;
   readonly createdAt: string;
   readonly commanderPosition: number | null;
+}
+
+/** A Card Copy the signed-in User could assign, and the Deck that currently holds it. */
+export interface DeckCopyCandidate {
+  readonly id: string;
+  readonly cardId: string;
+  readonly cardName: string;
+  readonly finish: CardFinish | null;
+  readonly condition: CardCondition | null;
+  readonly language: string | null;
+  readonly isProxy: boolean;
+  readonly createdAt: string;
+  readonly printing: AssignedPrinting | null;
+  readonly location: {
+    readonly id: string;
+    readonly name: string;
+    readonly parentId: string | null;
+  };
+  readonly ownerName: string | null;
+  readonly custodianName: string | null;
+  readonly assignedDeck: (DeckRef & { readonly slotId: string }) | null;
+}
+
+export interface DeckSlotAssignment {
+  readonly slotId: string;
+  readonly copyId: string;
 }
 
 export interface DeckCommander extends DeckCardSummary {
@@ -60,6 +105,8 @@ export interface DeckCounts {
   readonly slots: number;
   readonly commanders: number;
   readonly cards: number;
+  readonly assignedSlots: number;
+  readonly plannedSlots: number;
   readonly warningCount: number;
 }
 
@@ -264,4 +311,93 @@ export class DeckService {
 
     return data as DeckDetail;
   }
+
+  /** Active copies owned by the signed-in User that could fill this Deck's planned Slots. */
+  async listCopyCandidates(deckId: string): Promise<DeckCopyCandidate[]> {
+    const { data, error } = await this._client.rpc('list_deck_copy_candidates', {
+      target_deck_id: deckId,
+    });
+
+    if (error !== null) {
+      throw new Error(error.message);
+    }
+
+    return (data ?? []) as DeckCopyCandidate[];
+  }
+
+  /**
+   * Assigns one copy to a planned Slot. A copy in another Deck is only moved when the caller
+   * confirms the cross-Deck move; the database refuses the assignment otherwise.
+   */
+  async assignSlot(slotId: string, copyId: string, confirmConflict = false): Promise<DeckDetail> {
+    const { data, error } = await this._client.rpc('assign_deck_slot', {
+      target_slot_id: slotId,
+      target_copy_id: copyId,
+      confirm_conflict: confirmConflict,
+    });
+
+    if (error !== null) {
+      throw new Error(error.message);
+    }
+
+    return data as DeckDetail;
+  }
+
+  /** Assigns several copies in one transaction; confirmation covers every cross-Deck move. */
+  async assignSlots(
+    deckId: string,
+    assignments: readonly DeckSlotAssignment[],
+    confirmConflict = false,
+  ): Promise<DeckDetail> {
+    const { data, error } = await this._client.rpc('assign_deck_slots', {
+      target_deck_id: deckId,
+      assignments: assignments.map((assignment) => ({ ...assignment })),
+      confirm_conflict: confirmConflict,
+    });
+
+    if (error !== null) {
+      throw new Error(error.message);
+    }
+
+    return data as DeckDetail;
+  }
+
+  /** Releases a Slot; without a destination the copy stays in its current Location. */
+  async unassignSlot(slotId: string, destinationId: string | null): Promise<DeckDetail> {
+    const { data, error } = await this._client.rpc('unassign_deck_slot', {
+      target_slot_id: slotId,
+      destination_id: destinationId,
+    });
+
+    if (error !== null) {
+      throw new Error(error.message);
+    }
+
+    return data as DeckDetail;
+  }
+}
+
+/** A Slot is physically present once a Card Copy is assigned to it. */
+export function isPresentSlot(slot: DeckSlot): boolean {
+  return slot.state === 'assigned' && slot.copyId !== null;
+}
+
+/** Physical copy summary for the Deck page, such as "CMR · 12 · foil · LP". */
+export function assignedCopyLabel(copy: AssignedCopy): string {
+  const parts: string[] = [];
+
+  if (copy.printing !== null) {
+    parts.push(copy.printing.setCode.toUpperCase(), copy.printing.collectorNumber);
+  } else {
+    parts.push('No specific Printing');
+  }
+
+  if (copy.isProxy) {
+    parts.push('Proxy');
+  } else {
+    if (copy.finish !== null) parts.push(copy.finish);
+    if (copy.condition !== null) parts.push(copy.condition);
+  }
+
+  return parts.join(' · ');
 }
