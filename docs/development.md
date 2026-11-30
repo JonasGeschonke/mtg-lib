@@ -329,6 +329,37 @@ block any direct delete of a non-empty Location or a Deck, and there is no casca
 `supabase/tests/database/location_tree.test.sql` covers the tree roll-ups, breadcrumbs, subtree
 moves, bulk moves, guided deletion, the Deck leaf rule, and the one-Movement-per-copy rule.
 
+### QR Labels and scan resolution
+
+The Location page's **QR Label** action and the Locations page's **Labels** action generate
+printable labels for any Location or Deck. Each label combines a QR code with the Location name and
+a short uppercase fragment of its id, so a printed label can be matched back to the app by eye.
+
+The QR payload is an absolute link built from the current runtime `publicBaseUrl`:
+
+```
+{PUBLIC_BASE_URL}/l/{location-id}
+```
+
+It contains only the opaque Location id. Labels never include Card, Printing, Owner, Custodian, or
+other User data. Because the link is built at export time, regenerating labels after changing the
+base URL produces new links; labels that are already printed keep the URL they encoded (ADR 0006).
+
+Choose **Compact (50 × 30 mm)**, **Standard (70 × 40 mm)**, or **Large (100 × 50 mm)** and download
+either SVG or PDF. A single label is exported at exactly that physical size. Selecting several
+Locations produces an A4 or US Letter batch: the SVG is one long sheet and the PDF paginates into
+A4 pages with the same label grid. QR modules and text are vector output, not a screenshot, so the
+chosen size prints sharply.
+
+Scanning `/l/{id}` requires authentication. The auth guard sends signed-out scans to sign-in with
+the `/l/{id}` URL preserved, and successful sign-in returns to it. The route then opens the
+Location page, where the live contents are shown. There is no in-app scanner in v1; the phone's
+camera opens the URL.
+
+`src/app/core/labels/label.spec.ts` covers link construction, base-URL changes, and short ids.
+`src/app/core/labels/label-export.spec.ts` covers exact single-label page sizes, batch pagination,
+name escaping, and the fact that the URL is encoded in the QR rather than printed as text.
+
 ### Sync tests
 
 ```bash
