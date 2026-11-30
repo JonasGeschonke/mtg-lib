@@ -15,12 +15,15 @@ import {
   lucideArchiveRestore,
   lucideArrowLeft,
   lucideCheck,
+  lucideMapPin,
+  lucidePackage,
   lucidePencil,
   lucidePlus,
   lucideSearch,
   lucideX,
 } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
+import { HlmAlertDialog, HlmAlertDialogImports } from '@spartan-ng/helm/alert-dialog';
 import { HlmAlertImports } from '@spartan-ng/helm/alert';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -36,20 +39,29 @@ import {
 } from '../../../core/catalog/catalog-search.service';
 import {
   DECK_FORMATS,
+  DeckCopyCandidate,
   DeckDetail,
   DeckFormat,
   DeckService,
   DeckSlot,
+  DeckSlotAssignment,
+  assignedCopyLabel,
   colorIdentityLabel,
   formatCardCount,
+  isPresentSlot,
   warningCodeLabel,
 } from '../../../core/decks/deck.service';
-import { LocationNode, LocationService } from '../../../core/locations/location.service';
+import {
+  LocationNode,
+  LocationService,
+  locationAndDescendantIds,
+} from '../../../core/locations/location.service';
 import { ErrorState } from '../../../shared/ui/error-state/error-state';
 import { LoadingState } from '../../../shared/ui/loading-state/loading-state';
 import { PageHeader } from '../../../shared/ui/page-header/page-header';
 
 type AddMode = 'slot' | 'commander';
+type PresenceFilter = 'all' | 'present' | 'missing';
 
 @Component({
   selector: 'app-deck-detail',
@@ -57,6 +69,7 @@ type AddMode = 'slot' | 'commander';
     ReactiveFormsModule,
     RouterLink,
     NgIcon,
+    HlmAlertDialogImports,
     HlmAlertImports,
     HlmBadgeImports,
     HlmButtonImports,
@@ -76,6 +89,8 @@ type AddMode = 'slot' | 'commander';
       lucideArchiveRestore,
       lucideArrowLeft,
       lucideCheck,
+      lucideMapPin,
+      lucidePackage,
       lucidePencil,
       lucidePlus,
       lucideSearch,
@@ -94,6 +109,9 @@ export class DeckDetailPage {
   private readonly _editDialog = viewChild.required<HlmDialog>('editDialog');
   private readonly _archiveDialog = viewChild.required<HlmDialog>('archiveDialog');
   private readonly _addDialog = viewChild.required<HlmDialog>('addDialog');
+  private readonly _assignDialog = viewChild.required<HlmDialog>('assignDialog');
+  private readonly _unassignDialog = viewChild.required<HlmDialog>('unassignDialog');
+  private readonly _conflictDialog = viewChild.required<HlmAlertDialog>('conflictDialog');
 
   private readonly _deckId = this._route.snapshot.paramMap.get('id') ?? '';
 
@@ -114,6 +132,22 @@ export class DeckDetailPage {
   readonly addSearching = signal(false);
   readonly addSubmitting = signal<string | null>(null);
   readonly addError = signal<string | null>(null);
+
+  readonly presenceFilter = signal<PresenceFilter>('all');
+
+  readonly assignTargetSlotId = signal<string | null>(null);
+  readonly assignQuery = signal('');
+  readonly assignLocationId = signal('');
+  readonly assignCandidates = signal<DeckCopyCandidate[]>([]);
+  readonly assignLoading = signal(false);
+  readonly assignSubmitting = signal(false);
+  readonly assignError = signal<string | null>(null);
+  readonly assignSelection = signal<Record<string, string>>({});
+
+  readonly unassignTarget = signal<DeckSlot | null>(null);
+  readonly unassignDestinationId = signal('');
+  readonly unassignSubmitting = signal(false);
+  readonly unassignError = signal<string | null>(null);
 
   readonly formatOptions = DECK_FORMATS;
 
@@ -136,6 +170,63 @@ export class DeckDetailPage {
       ? 'No commander designated'
       : commanders.map((commander) => commander.cardName).join(' + ');
   });
+
+  readonly presentCount = computed(
+    () => this.deck()?.slots.filter((slot) => isPresentSlot(slot)).length ?? 0,
+  );
+  readonly missingCount = computed(
+    () => this.deck()?.slots.filter((slot) => !isPresentSlot(slot)).length ?? 0,
+  );
+  readonly filteredSlots = computed(() => {
+    const slots = this.deck()?.slots ?? [];
+    switch (this.presenceFilter()) {
+      case 'present':
+        return slots.filter((slot) => isPresentSlot(slot));
+      case 'missing':
+        return slots.filter((slot) => !isPresentSlot(slot));
+      case 'all':
+        return slots;
+    }
+  });
+  readonly assignableSlots = computed(() => {
+    const target = this.assignTargetSlotId();
+    const slots = this.deck()?.slots ?? [];
+
+    if (target !== null) {
+      return slots.filter((slot) => slot.id === target && !isPresentSlot(slot));
+    }
+
+    return slots.filter((slot) => !isPresentSlot(slot));
+  });
+  readonly assignLocationOptions = computed(() =>
+    this.locations().filter((location) => location.id !== this._deckId),
+  );
+  readonly assignSelectionEntries = computed<DeckSlotAssignment[]>(() => {
+    const selection = this.assignSelection();
+    return Object.entries(selection).map(([slotId, copyId]) => ({ slotId, copyId }));
+  });
+  readonly assignConflicts = computed(() => {
+    const deckId = this.deck()?.id;
+    const candidates = new Map(
+      this.assignCandidates().map((candidate) => [candidate.id, candidate]),
+    );
+
+    return this.assignSelectionEntries().flatMap((entry) => {
+      const candidate = candidates.get(entry.copyId);
+      if (
+        candidate === undefined ||
+        candidate.assignedDeck === null ||
+        candidate.assignedDeck.id === deckId
+      ) {
+        return [];
+      }
+
+      return [{ slotId: entry.slotId, copy: candidate, fromDeck: candidate.assignedDeck.name }];
+    });
+  });
+  readonly unassignDestinations = computed(() =>
+    this.locations().filter((location) => location.id !== this._deckId),
+  );
 
   readonly editForm = this._formBuilder.group({
     name: ['', Validators.required],
@@ -357,6 +448,203 @@ export class DeckDetailPage {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'The commander was not changed.');
     }
+  }
+
+  setPresenceFilter(filter: PresenceFilter): void {
+    this.presenceFilter.set(filter);
+  }
+
+  openAssign(slot: DeckSlot | null): void {
+    if (this.isArchived()) return;
+
+    this.assignTargetSlotId.set(slot?.id ?? null);
+    this.assignQuery.set('');
+    this.assignLocationId.set('');
+    this.assignSelection.set({});
+    this.assignError.set(null);
+    this.assignCandidates.set([]);
+    this._assignDialog().open();
+    void this.loadAssignCandidates();
+  }
+
+  async loadAssignCandidates(): Promise<void> {
+    this.assignLoading.set(true);
+
+    try {
+      this.assignCandidates.set(await this._decks.listCopyCandidates(this._deckId));
+    } catch (error) {
+      this.assignError.set(
+        error instanceof Error ? error.message : 'Available Card Copies failed to load.',
+      );
+    } finally {
+      this.assignLoading.set(false);
+    }
+  }
+
+  setAssignQuery(event: Event): void {
+    this.assignQuery.set((event.target as HTMLInputElement).value);
+  }
+
+  setAssignLocation(event: Event): void {
+    this.assignLocationId.set((event.target as HTMLSelectElement).value);
+  }
+
+  candidatesForSlot(slot: DeckSlot): DeckCopyCandidate[] {
+    const query = this.assignQuery().trim().toLocaleLowerCase();
+    const locationId = this.assignLocationId();
+    const scope = locationId === '' ? null : locationAndDescendantIds(locationId, this.locations());
+    const selection = this.assignSelection();
+    const selectedElsewhere = new Set(
+      Object.entries(selection)
+        .filter(([slotId]) => slotId !== slot.id)
+        .map(([, copyId]) => copyId),
+    );
+
+    return this.assignCandidates().filter((candidate) => {
+      if (candidate.cardId !== slot.cardId) return false;
+      if (scope !== null && !scope.has(candidate.location.id)) return false;
+      if (selectedElsewhere.has(candidate.id)) return false;
+      if (query === '') return true;
+
+      const printing = candidate.printing;
+      return (
+        candidate.cardName.toLocaleLowerCase().includes(query) ||
+        (printing !== null &&
+          `${printing.setCode} ${printing.setName ?? ''} ${printing.collectorNumber}`
+            .toLocaleLowerCase()
+            .includes(query))
+      );
+    });
+  }
+
+  selectCopy(slotId: string, copyId: string): void {
+    this.assignSelection.update((selection) => {
+      const next = { ...selection };
+      if (copyId === '') {
+        delete next[slotId];
+      } else {
+        next[slotId] = copyId;
+      }
+      return next;
+    });
+  }
+
+  selectedCopyId(slotId: string): string {
+    return this.assignSelection()[slotId] ?? '';
+  }
+
+  copyLabel(candidate: DeckCopyCandidate): string {
+    const parts = [
+      candidate.printing === null
+        ? 'No specific Printing'
+        : `${candidate.printing.setCode.toUpperCase()} · ${candidate.printing.collectorNumber}`,
+    ];
+
+    if (candidate.isProxy) {
+      parts.push('Proxy');
+    } else {
+      if (candidate.finish !== null) parts.push(candidate.finish);
+      if (candidate.condition !== null) parts.push(candidate.condition);
+    }
+
+    parts.push(
+      candidate.assignedDeck === null ? candidate.location.name : candidate.assignedDeck.name,
+    );
+    return parts.join(' · ');
+  }
+
+  requestAssign(): void {
+    if (this.assignSubmitting()) return;
+
+    if (this.assignSelectionEntries().length === 0) {
+      this.assignError.set('Choose a Card Copy for at least one Slot.');
+      return;
+    }
+
+    if (this.assignConflicts().length > 0) {
+      this.assignError.set(null);
+      this._conflictDialog().open();
+      return;
+    }
+
+    void this.performAssign(false);
+  }
+
+  async performAssign(confirmConflict: boolean): Promise<void> {
+    if (this.assignSubmitting()) return;
+
+    this.assignSubmitting.set(true);
+    this.assignError.set(null);
+
+    try {
+      const deck = await this._decks.assignSlots(
+        this._deckId,
+        this.assignSelectionEntries(),
+        confirmConflict,
+      );
+      this.deck.set(deck);
+      this._conflictDialog().close();
+      this._assignDialog().close();
+      toast.success('Card Copies assigned.');
+    } catch (error) {
+      this.assignError.set(
+        error instanceof Error ? error.message : 'The Card Copies were not assigned.',
+      );
+    } finally {
+      this.assignSubmitting.set(false);
+    }
+  }
+
+  confirmAssign(): void {
+    void this.performAssign(true);
+  }
+
+  openUnassign(slot: DeckSlot): void {
+    if (this.isArchived()) return;
+
+    this.unassignTarget.set(slot);
+    this.unassignDestinationId.set('');
+    this.unassignError.set(null);
+    this._unassignDialog().open();
+  }
+
+  setUnassignDestination(event: Event): void {
+    this.unassignDestinationId.set((event.target as HTMLSelectElement).value);
+  }
+
+  async unassign(): Promise<void> {
+    const slot = this.unassignTarget();
+    if (slot === null || this.unassignSubmitting()) return;
+
+    this.unassignSubmitting.set(true);
+    this.unassignError.set(null);
+
+    try {
+      const destinationId = this.unassignDestinationId();
+      this.deck.set(
+        await this._decks.unassignSlot(slot.id, destinationId === '' ? null : destinationId),
+      );
+      this._unassignDialog().close();
+      toast.success(`${slot.cardName} unassigned.`);
+    } catch (error) {
+      this.unassignError.set(
+        error instanceof Error ? error.message : 'The Card Copy was not unassigned.',
+      );
+    } finally {
+      this.unassignSubmitting.set(false);
+    }
+  }
+
+  isPresent(slot: DeckSlot): boolean {
+    return isPresentSlot(slot);
+  }
+
+  copySummary(slot: DeckSlot): string | null {
+    return slot.assignedCopy === null ? null : assignedCopyLabel(slot.assignedCopy);
+  }
+
+  presentLabel(): string {
+    return `${this.presentCount()} of ${this.deck()?.slots.length ?? 0} present`;
   }
 
   isCommander(slot: DeckSlot): boolean {
