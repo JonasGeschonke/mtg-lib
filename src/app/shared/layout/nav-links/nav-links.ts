@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, output } from '@a
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
+  lucideHandshake,
   lucideLayers,
   lucideLayoutDashboard,
   lucideLibrary,
@@ -22,6 +23,7 @@ import { NAV_ITEMS } from '../nav-items';
   imports: [RouterLink, RouterLinkActive, NgIcon],
   providers: [
     provideIcons({
+      lucideHandshake,
       lucideLayers,
       lucideLayoutDashboard,
       lucideLibrary,
