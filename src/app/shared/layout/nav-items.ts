@@ -13,5 +13,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Import', path: '/import', icon: 'lucideUpload' },
   { label: 'Decks', path: '/decks', icon: 'lucideLayers' },
   { label: 'Locations', path: '/locations', icon: 'lucideMapPin' },
+  { label: 'Loans', path: '/loans', icon: 'lucideHandshake' },
   { label: 'Users', path: '/admin/users', icon: 'lucideUsers', administratorOnly: true },
 ];

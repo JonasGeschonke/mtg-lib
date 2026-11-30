@@ -107,8 +107,8 @@ bunx supabase@3 test db supabase/tests/database
 ```
 
 The tests cover owner-only Card Copy writes, shared Deck access, archive and Movement retention,
-Loan custody changes, Location constraints and the Location tree roll-ups, moves and guided
-deletion, the Collection import pipeline, Deck planning and Commander validation,
+Loan custody changes and returns, Location constraints and the Location tree roll-ups, moves and
+guided deletion, the Collection import pipeline, Deck planning and Commander validation,
 administrator-only settings, catalog sync idempotency, the catalog/Collection search filters and
 facets, manual Card Copy defaults, Finish validation, and the Collection list and copy detail
 functions.
@@ -362,6 +362,25 @@ the Slots planned. **Restore** returns the Deck to active use.
 `supabase/tests/database/deck_planning.test.sql` covers CRUD, legal and illegal Commander Decks,
 Partner and Background identities, singleton exemptions, the banned list, planned overlap, archive
 and restore, and commander designations.
+
+### Loans and returns between Users
+
+A **Loan** records a handover of one or more **Card Copies** from their Owner to another User
+without changing ownership. The **Loans** page lists Loans through `list_loans(filters jsonb)` by
+state, the signed-in User's role (lent or borrowed), and text, and each Loan links to a detail page.
+**New Loan** chooses a borrower, one or more active Card Copies that are currently with their Owner,
+a destination Location, and an optional note. `create_loan(borrower, copies, destination, note)`
+then creates the Loan, moves Custody to the borrower, moves the Card Copies to that Location, and
+records one linked loan Movement per copy.
+
+Either party can record a return from the Loan detail page. `return_loan_items(loan, copies,
+destination)` accepts any outstanding subset, restores the Owner as Custodian, moves the copies to
+the chosen Location, and records a return Movement for each. Partial returns leave the Loan active;
+the Loan closes once every item is back. A borrowed copy cannot be lent onward, and a copy on Loan
+cannot be moved or archived by its Owner until it is returned. `loan_detail(id)` includes the
+parties, Card Copies, current Locations, and linked Movements.
+`supabase/tests/database/loans_and_returns.test.sql` covers lending, partial and full returns,
+either-party returns, onward-lending and archive guards, Movement links, and the Loan filters.
 
 ### QR Labels and scan resolution
 
