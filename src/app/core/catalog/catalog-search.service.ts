@@ -1,7 +1,16 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { SupabaseService } from '../supabase/supabase.service';
-import { CatalogIndex, IndexedCopy, buildCatalogIndex, searchCatalogIndex } from './catalog-index';
+import {
+  CatalogIndex,
+  CatalogPaletteResult,
+  IndexedCopy,
+  buildCatalogIndex,
+  searchCatalogIndex,
+  searchCatalogPalette,
+} from './catalog-index';
 import { CatalogCacheService } from './catalog-cache.service';
+
+export type { CatalogPaletteResult };
 
 export type SearchScope = 'catalog' | 'collection';
 export type SearchSort = 'name' | 'mana_value' | 'color' | 'rarity' | 'release_date';
@@ -265,6 +274,15 @@ export class CatalogSearchService {
       pageSize: Math.min(100, Math.max(1, Math.trunc(filters.pageSize))),
       facets: outcome.facets,
     };
+  }
+
+  /**
+   * Palette search over the same browser index. Cards are always local; the server is only
+   * contacted to build the index once, never with the palette query.
+   */
+  async searchPalette(query: string, limit = 8): Promise<CatalogPaletteResult> {
+    const index = await this.ensureIndex();
+    return searchCatalogPalette(index, query, limit);
   }
 
   /** Reloads the signed-in User's active Card Copies; the catalog half of the index is kept. */

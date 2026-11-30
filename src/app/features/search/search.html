@@ -425,6 +425,16 @@
                   }
                   @if (item.ownedCopies > 0) {
                     <span hlmBadge>Owned ×{{ item.ownedCopies }}</span>
+                    <a
+                      hlmBtn
+                      variant="ghost"
+                      size="sm"
+                      [routerLink]="['/collection']"
+                      [queryParams]="{ q: item.card.name }"
+                    >
+                      View copies
+                      <ng-icon name="lucideChevronRight" />
+                    </a>
                   }
                   <button
                     hlmBtn
