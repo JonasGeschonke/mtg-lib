@@ -6,6 +6,7 @@ import {
   IndexedPrinting,
   buildCatalogIndex,
   searchCatalogIndex,
+  searchCatalogPalette,
 } from './catalog-index';
 import { CatalogSearchFilters, defaultSearchFilters } from './catalog-search.service';
 
@@ -320,5 +321,45 @@ describe('searchCatalogIndex', () => {
     expect(firstPage.ids).toHaveLength(2);
     expect(secondPage.ids).toHaveLength(2);
     expect(secondPage.total).toBe(4);
+  });
+});
+
+describe('searchCatalogPalette', () => {
+  it('returns matching Cards and their physical copies', () => {
+    const index = makeIndex();
+    const result = searchCatalogPalette(index, 'sol');
+
+    expect(result.cards).toEqual([
+      {
+        id: 'card-sol-ring',
+        name: 'Sol Ring',
+        typeLine: 'Artifact',
+        ownedCopies: 2,
+      },
+    ]);
+    expect(result.copies.map((copy) => copy.id)).toEqual(['copy-1', 'copy-2']);
+    expect(result.copies[1]).toMatchObject({
+      cardName: 'Sol Ring',
+      locationName: 'Box in A',
+      finish: 'foil',
+      condition: 'LP',
+    });
+  });
+
+  it('ranks exact and prefix name matches before body text matches', () => {
+    const index = makeIndex();
+    const result = searchCatalogPalette(index, 'delver');
+
+    expect(result.cards.map((card) => card.name)).toEqual([
+      'Delver of Secrets // Insectile Aberration',
+    ]);
+  });
+
+  it('returns nothing for a blank query and respects the limit', () => {
+    const index = makeIndex();
+
+    expect(searchCatalogPalette(index, '   ')).toEqual({ cards: [], copies: [] });
+    expect(searchCatalogPalette(index, 'creature', 1).cards).toHaveLength(1);
+    expect(searchCatalogPalette(index, 'tarmogoyf', 1).copies).toHaveLength(0);
   });
 });

@@ -1,0 +1,100 @@
+<hlm-dialog #palette="hlmDialog" (stateChanged)="onDialogState($event)">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="gap-0 overflow-hidden p-0 sm:max-w-xl">
+    <h2 hlmDialogTitle class="sr-only">Search and navigate</h2>
+    <p hlmDialogDescription class="sr-only">
+      Search Cards, Card Copies, Decks, and Locations, or jump to a page.
+    </p>
+
+    <div class="flex items-center gap-2 border-b border-border px-4">
+      <ng-icon name="lucideSearch" class="shrink-0 text-muted-foreground" />
+      <input
+        #paletteInput
+        type="text"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded="true"
+        aria-controls="palette-listbox"
+        [attr.aria-activedescendant]="activeEntryId()"
+        class="h-12 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+        placeholder="Search Cards, Card Copies, Decks, and Locations…"
+        autocomplete="off"
+        spellcheck="false"
+        [value]="query()"
+        (input)="onInput($event)"
+        (keydown)="onKeydown($event)"
+      />
+      <kbd
+        class="hidden shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground sm:block"
+      >
+        Esc
+      </kbd>
+    </div>
+
+    <div
+      id="palette-listbox"
+      role="listbox"
+      aria-label="Search results"
+      class="max-h-[min(26rem,60vh)] overflow-y-auto p-2"
+    >
+      @if (loading()) {
+        <p class="px-3 py-8 text-center text-sm text-muted-foreground">
+          @if (preparing()) {
+            Preparing the local catalog on this device… {{ preparedCards() }} Cards loaded
+          } @else {
+            Searching the local catalog…
+          }
+        </p>
+      } @else if (entries().length === 0) {
+        <p class="px-3 py-8 text-center text-sm text-muted-foreground">
+          No Cards, Card Copies, Decks, or Locations match.
+        </p>
+      } @else {
+        @for (section of sections(); track section.title) {
+          <div role="group" [attr.aria-label]="section.title">
+            <p class="px-2 pb-1 pt-2 text-xs font-medium text-muted-foreground">
+              {{ section.title }}
+            </p>
+            @for (entry of section.entries; track entry.key) {
+              <button
+                type="button"
+                role="option"
+                tabindex="-1"
+                [id]="'palette-item-' + entry.index"
+                [attr.aria-selected]="entry.index === activeEntry()?.index"
+                [class]="optionClass(entry.index === activeEntry()?.index)"
+                (mouseenter)="activate(entry.index)"
+                (click)="select(entry)"
+              >
+                <ng-icon [name]="entry.icon" class="shrink-0 text-muted-foreground" />
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate font-medium">{{ entry.label }}</span>
+                  @if (entry.description; as description) {
+                    <span class="block truncate text-xs text-muted-foreground">
+                      {{ description }}
+                    </span>
+                  }
+                </span>
+                <ng-icon
+                  name="lucideArrowRight"
+                  class="shrink-0 text-xs opacity-40"
+                  aria-hidden="true"
+                />
+              </button>
+            }
+          </div>
+        }
+      }
+    </div>
+
+    <div
+      class="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border px-4 py-2 text-[11px] text-muted-foreground"
+    >
+      <span><kbd class="font-semibold">↑</kbd> <kbd class="font-semibold">↓</kbd> navigate</span>
+      <span><kbd class="font-semibold">Enter</kbd> open</span>
+      <span><kbd class="font-semibold">Esc</kbd> close</span>
+      <span class="ms-auto"
+        ><kbd class="font-semibold">⌘K</kbd> / <kbd class="font-semibold">Ctrl K</kbd></span
+      >
+    </div>
+  </hlm-dialog-content>
+</hlm-dialog>

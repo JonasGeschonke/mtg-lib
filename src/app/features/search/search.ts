@@ -15,6 +15,8 @@ import {
   lucideSlidersHorizontal,
   lucideX,
 } from '@ng-icons/lucide';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -77,6 +79,7 @@ type ArrayFilterKey =
 @Component({
   selector: 'app-search',
   imports: [
+    RouterLink,
     NgIcon,
     HlmBadgeImports,
     HlmButtonImports,
@@ -105,6 +108,7 @@ type ArrayFilterKey =
 })
 export class Search {
   private readonly _service = inject(CatalogSearchService);
+  private readonly _route = inject(ActivatedRoute);
   private readonly _addCopy = viewChild.required(AddCopyDialog);
 
   readonly filters = signal<CatalogSearchFilters>(defaultSearchFilters());
@@ -130,7 +134,30 @@ export class Search {
 
   constructor() {
     void this.loadLocations();
-    void this.search();
+
+    // Deep links such as /search?q=Sol%20Ring prefill the page and run the same local search.
+    this._route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      const patch: {
+        q?: string;
+        scope?: SearchScope;
+        sort?: SearchSort;
+        direction?: SortDirection;
+      } = {};
+      const query = params.get('q');
+      const scope = params.get('scope');
+      const sort = params.get('sort') as SearchSort | null;
+      const direction = params.get('direction') as SortDirection | null;
+
+      patch.q = query ?? '';
+      if (scope === 'catalog' || scope === 'collection') patch.scope = scope;
+      if (sort !== null && SORTS.some((option) => option.value === sort)) patch.sort = sort;
+      if (direction === 'asc' || direction === 'desc') patch.direction = direction;
+
+      if (Object.keys(patch).length > 0) {
+        this.filters.update((filters) => ({ ...filters, ...patch, page: 1 }));
+      }
+      void this.search();
+    });
   }
 
   private async loadLocations(): Promise<void> {

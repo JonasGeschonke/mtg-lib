@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideSearch, lucideX } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
@@ -55,6 +56,7 @@ const GROUP_BY: readonly { value: CollectionGroupBy; label: string }[] = [
 })
 export class Collection {
   private readonly _collection = inject(CollectionService);
+  private readonly _route = inject(ActivatedRoute);
 
   readonly filters = signal<CollectionFilters>(defaultCollectionFilters());
   readonly groupBy = signal<CollectionGroupBy>('card');
@@ -80,7 +82,13 @@ export class Collection {
 
   constructor() {
     void this.loadLocations();
-    void this.search();
+
+    // Deep links such as /collection?q=Sol%20Ring prefill the Collection search.
+    this._route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      const query = params.get('q') ?? '';
+      this.filters.update((filters) => ({ ...filters, q: query }));
+      void this.search();
+    });
   }
 
   private async loadLocations(): Promise<void> {
