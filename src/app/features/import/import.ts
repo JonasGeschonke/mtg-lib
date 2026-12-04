@@ -37,6 +37,7 @@ import {
   ParsedImport,
 } from '../../core/imports/import-types';
 import { sha256Hex } from '../../core/imports/sha256';
+import { InlineError } from '../../shared/ui/inline-error/inline-error';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
 
 type Step = 'choose' | 'review' | 'applying' | 'done';
@@ -60,6 +61,7 @@ const VISIBLE_ROWS = 150;
     HlmLabelImports,
     HlmSpinnerImports,
     HlmTextareaImports,
+    InlineError,
     PageHeader,
   ],
   providers: [

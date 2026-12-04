@@ -217,16 +217,28 @@
 
           <div class="space-y-4 py-2">
             @if (editError(); as message) {
-              <p
-                class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm"
-              >
-                {{ message }}
-              </p>
+              <app-inline-error title="Location not saved" [message]="message" />
             }
 
             <div class="space-y-2">
               <label hlmLabel for="edit-location-name">Name</label>
-              <input hlmInput id="edit-location-name" type="text" formControlName="name" />
+              <input
+                hlmInput
+                id="edit-location-name"
+                type="text"
+                formControlName="name"
+                [attr.aria-invalid]="
+                  editForm.controls.name.touched && editForm.controls.name.invalid
+                "
+                [attr.aria-describedby]="
+                  editForm.controls.name.touched && editForm.controls.name.invalid
+                    ? 'edit-location-name-error'
+                    : null
+                "
+              />
+              @if (editForm.controls.name.touched && editForm.controls.name.invalid) {
+                <app-field-error id="edit-location-name-error" message="A Location needs a name." />
+              }
             </div>
 
             <div class="grid gap-4 sm:grid-cols-2">
@@ -289,11 +301,7 @@
 
           <div class="space-y-4 py-2">
             @if (moveError(); as message) {
-              <p
-                class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm"
-              >
-                {{ message }}
-              </p>
+              <app-inline-error title="Contents not moved" [message]="message" />
             }
 
             <div class="space-y-2">
@@ -302,12 +310,25 @@
                 id="move-destination"
                 class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
                 formControlName="destinationId"
+                [attr.aria-invalid]="
+                  moveForm.controls.destinationId.touched && moveForm.controls.destinationId.invalid
+                "
+                [attr.aria-describedby]="
+                  moveForm.controls.destinationId.touched && moveForm.controls.destinationId.invalid
+                    ? 'move-destination-error'
+                    : null
+                "
               >
                 <option value="">Choose a Location</option>
                 @for (destination of subtreeDestinationOptions(); track destination.id) {
                   <option [value]="destination.id">{{ destination.name }}</option>
                 }
               </select>
+              @if (
+                moveForm.controls.destinationId.touched && moveForm.controls.destinationId.invalid
+              ) {
+                <app-field-error id="move-destination-error" message="Choose a Location." />
+              }
             </div>
 
             <fieldset class="space-y-2">
@@ -362,11 +383,7 @@
 
           <div class="space-y-4 py-2">
             @if (bulkError(); as message) {
-              <p
-                class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm"
-              >
-                {{ message }}
-              </p>
+              <app-inline-error title="Card Copies not moved" [message]="message" />
             }
 
             <div class="space-y-2">
@@ -375,12 +392,25 @@
                 id="bulk-destination"
                 class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
                 formControlName="destinationId"
+                [attr.aria-invalid]="
+                  bulkForm.controls.destinationId.touched && bulkForm.controls.destinationId.invalid
+                "
+                [attr.aria-describedby]="
+                  bulkForm.controls.destinationId.touched && bulkForm.controls.destinationId.invalid
+                    ? 'bulk-destination-error'
+                    : null
+                "
               >
                 <option value="">Choose a Location</option>
                 @for (destination of destinationOptions(); track destination.id) {
                   <option [value]="destination.id">{{ destination.name }}</option>
                 }
               </select>
+              @if (
+                bulkForm.controls.destinationId.touched && bulkForm.controls.destinationId.invalid
+              ) {
+                <app-field-error id="bulk-destination-error" message="Choose a Location." />
+              }
             </div>
           </div>
 
@@ -439,11 +469,7 @@
         @if (hasContents()) {
           <div class="space-y-2 py-2">
             @if (deleteError(); as message) {
-              <p
-                class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm"
-              >
-                {{ message }}
-              </p>
+              <app-inline-error title="Location not deleted" [message]="message" />
             }
 
             <label hlmLabel for="delete-destination">Move contents to</label>
@@ -451,17 +477,33 @@
               id="delete-destination"
               class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
               [formControl]="deleteForm.controls.destinationId"
+              [attr.aria-invalid]="
+                deleteForm.controls.destinationId.touched &&
+                deleteForm.controls.destinationId.invalid
+              "
+              [attr.aria-describedby]="
+                deleteForm.controls.destinationId.touched &&
+                deleteForm.controls.destinationId.invalid
+                  ? 'delete-destination-error'
+                  : null
+              "
             >
               <option value="">Choose a Location</option>
               @for (destination of subtreeDestinationOptions(); track destination.id) {
                 <option [value]="destination.id">{{ destination.name }}</option>
               }
             </select>
+            @if (
+              deleteForm.controls.destinationId.touched && deleteForm.controls.destinationId.invalid
+            ) {
+              <app-field-error
+                id="delete-destination-error"
+                message="Choose where to move the contents."
+              />
+            }
           </div>
         } @else if (deleteError(); as message) {
-          <p class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
-            {{ message }}
-          </p>
+          <app-inline-error title="Location not deleted" [message]="message" />
         }
 
         <hlm-alert-dialog-footer>

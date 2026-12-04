@@ -3,7 +3,6 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { ActivatedRoute, Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideLibrary } from '@ng-icons/lucide';
-import { HlmAlertImports } from '@spartan-ng/helm/alert';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmCheckboxImports } from '@spartan-ng/helm/checkbox';
@@ -12,19 +11,22 @@ import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { AuthService } from '../../../core/auth/auth.service';
 import { safeRedirectPath } from '../../../core/auth/safe-redirect';
+import { FieldError } from '../../../shared/ui/field-error/field-error';
+import { InlineError } from '../../../shared/ui/inline-error/inline-error';
 
 @Component({
   selector: 'app-sign-in',
   imports: [
     ReactiveFormsModule,
     NgIcon,
-    HlmAlertImports,
     HlmButtonImports,
     HlmCardImports,
     HlmCheckboxImports,
     HlmInputImports,
     HlmLabelImports,
     HlmSpinnerImports,
+    FieldError,
+    InlineError,
   ],
   providers: [provideIcons({ lucideLibrary })],
   changeDetection: ChangeDetectionStrategy.OnPush,
