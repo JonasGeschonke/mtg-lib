@@ -20,3 +20,8 @@ The five canonical triage roles map 1:1 to their default label strings. See `doc
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` plus `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Error presentation
+
+Use the shared `InlineError`, `ErrorState`, and `FieldError` primitives for every failure. See
+`docs/error-presentation.md`.

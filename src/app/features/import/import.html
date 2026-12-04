@@ -11,9 +11,7 @@
 </app-page-header>
 
 @if (errorMessage(); as message) {
-  <p class="mt-4 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
-    {{ message }}
-  </p>
+  <app-inline-error class="mt-4" title="Import failed" [message]="message" />
 }
 
 @if (step() === 'choose') {
@@ -55,9 +53,7 @@
       </div>
 
       @if (parseError(); as message) {
-        <p class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
-          {{ message }}
-        </p>
+        <app-inline-error title="File could not be read" [message]="message" />
       }
 
       @if (parsed(); as detected) {
@@ -288,9 +284,7 @@
     }
 
     @if (remapError(); as message) {
-      <p class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
-        {{ message }}
-      </p>
+      <app-inline-error title="Row could not be resolved" [message]="message" />
     }
 
     @if (unresolvedRows().length > 0) {

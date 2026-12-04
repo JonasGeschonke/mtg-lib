@@ -25,9 +25,7 @@
 
       <div class="space-y-4 py-2">
         @if (formError(); as message) {
-          <p class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
-            {{ message }}
-          </p>
+          <app-inline-error title="Deck not created" [message]="message" />
         }
 
         <div class="space-y-2">
@@ -38,9 +36,13 @@
             type="text"
             formControlName="name"
             placeholder="Atraxa Counter Tribal"
+            [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid"
+            [attr.aria-describedby]="
+              form.controls.name.touched && form.controls.name.invalid ? 'deck-name-error' : null
+            "
           />
           @if (form.controls.name.touched && form.controls.name.invalid) {
-            <p class="text-xs text-destructive">A Deck needs a name.</p>
+            <app-field-error id="deck-name-error" message="A Deck needs a name." />
           }
         </div>
 

@@ -24,9 +24,7 @@
 
       <div class="space-y-4 py-2">
         @if (formError(); as message) {
-          <p class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
-            {{ message }}
-          </p>
+          <app-inline-error title="Location not created" [message]="message" />
         }
 
         <div class="space-y-2">
@@ -37,9 +35,15 @@
             type="text"
             formControlName="name"
             placeholder="Binder A"
+            [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid"
+            [attr.aria-describedby]="
+              form.controls.name.touched && form.controls.name.invalid
+                ? 'location-name-error'
+                : null
+            "
           />
           @if (form.controls.name.touched && form.controls.name.invalid) {
-            <p class="text-xs text-destructive">A Location needs a name.</p>
+            <app-field-error id="location-name-error" message="A Location needs a name." />
           }
         </div>
 

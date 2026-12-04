@@ -27,6 +27,8 @@ import {
 } from '../../core/locations/location.service';
 import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
+import { FieldError } from '../../shared/ui/field-error/field-error';
+import { InlineError } from '../../shared/ui/inline-error/inline-error';
 import { LoadingState } from '../../shared/ui/loading-state/loading-state';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
 import { LabelExportPanel } from '../../shared/labels/label-export';
@@ -45,6 +47,8 @@ import { LabelExportPanel } from '../../shared/labels/label-export';
     HlmSpinnerImports,
     EmptyState,
     ErrorState,
+    FieldError,
+    InlineError,
     LoadingState,
     PageHeader,
     LabelExportPanel,
