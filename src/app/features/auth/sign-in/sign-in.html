@@ -20,11 +20,8 @@
 
       <div hlmCardContent>
         <form class="space-y-4" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-          @if (errorMessage()) {
-            <div hlmAlert variant="destructive">
-              <h3 hlmAlertTitle>Sign-in failed</h3>
-              <p hlmAlertDescription>{{ errorMessage() }}</p>
-            </div>
+          @if (errorMessage(); as message) {
+            <app-inline-error title="Sign-in failed" [message]="message" />
           }
 
           <div class="space-y-2">
@@ -37,9 +34,12 @@
               autocomplete="email"
               placeholder="you@example.com"
               [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid"
+              [attr.aria-describedby]="
+                form.controls.email.touched && form.controls.email.invalid ? 'email-error' : null
+              "
             />
             @if (form.controls.email.touched && form.controls.email.invalid) {
-              <p class="text-xs text-destructive">Enter a valid email address.</p>
+              <app-field-error id="email-error" message="Enter a valid email address." />
             }
           </div>
 
@@ -52,9 +52,14 @@
               formControlName="password"
               autocomplete="current-password"
               [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
+              [attr.aria-describedby]="
+                form.controls.password.touched && form.controls.password.invalid
+                  ? 'password-error'
+                  : null
+              "
             />
             @if (form.controls.password.touched && form.controls.password.invalid) {
-              <p class="text-xs text-destructive">Enter your password.</p>
+              <app-field-error id="password-error" message="Enter your password." />
             }
           </div>
 
