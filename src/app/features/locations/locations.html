@@ -2,12 +2,19 @@
   title="Locations"
   description="The places that hold your Card Copies, as a tree. Decks are leaf Locations."
 >
-  <button hlmBtn variant="outline" type="button" (click)="openLabels()">
-    <ng-icon name="lucideQrCode" />
+  <button
+    hlmBtn
+    variant="outline"
+    type="button"
+    [disabled]="nodes().length === 0"
+    [attr.title]="nodes().length === 0 ? 'Create a Location before printing labels' : null"
+    (click)="openLabels()"
+  >
+    <ng-icon name="lucideQrCode" aria-hidden="true" />
     Labels
   </button>
   <button hlmBtn type="button" (click)="openCreate()">
-    <ng-icon name="lucidePlus" />
+    <ng-icon name="lucidePlus" aria-hidden="true" />
     New Location
   </button>
 </app-page-header>
@@ -125,7 +132,7 @@
     <section class="overflow-hidden rounded-xl border border-border bg-card">
       <header class="flex flex-wrap items-center justify-between gap-2 bg-muted/40 px-4 py-3">
         <div>
-          <h2 class="font-semibold tracking-tight">Location tree</h2>
+          <h2 class="section-heading">Location tree</h2>
           <p class="text-sm text-muted-foreground">
             {{ nodes().length }} {{ nodes().length === 1 ? 'Location' : 'Locations' }}, with a
             roll-up of every Card Copy inside each subtree.
@@ -136,15 +143,23 @@
         </span>
       </header>
 
-      <ul class="divide-y divide-border">
+      <ul class="divide-y divide-border" role="tree" aria-label="Location tree">
         @for (row of treeRows(); track row.node.id) {
-          <li>
+          <li role="none">
             <a
-              class="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 hover:bg-muted/40"
-              [style]="indentClass(row.depth)"
+              role="treeitem"
+              aria-selected="false"
+              class="location-tree-row flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 pe-3 transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
+              [attr.aria-level]="row.depth + 1"
+              [style]="indentStyle(row.depth)"
               [routerLink]="['/locations', row.node.id]"
             >
-              <span class="font-medium">{{ row.node.name }}</span>
+              @if (depthOverflow(row.depth); as marker) {
+                <span class="shrink-0 text-muted-foreground" aria-hidden="true">{{ marker }}</span>
+              }
+              <span class="min-w-0 break-words font-medium [overflow-wrap:anywhere]">
+                {{ row.node.name }}
+              </span>
               <span hlmBadge variant="outline">{{ typeLabel(row.node) }}</span>
               @if (row.node.childCount > 0) {
                 <span hlmBadge variant="secondary">
@@ -152,7 +167,7 @@
                   {{ row.node.childCount === 1 ? 'child' : 'children' }}
                 </span>
               }
-              <span class="ms-auto text-xs text-muted-foreground">
+              <span class="ms-auto shrink-0 text-xs text-muted-foreground">
                 {{ row.node.activeSubtreeCopies }}
                 {{ row.node.activeSubtreeCopies === 1 ? 'Card Copy' : 'Card Copies' }}
                 @if (row.node.activeSubtreeCopies !== row.node.subtreeCopies) {

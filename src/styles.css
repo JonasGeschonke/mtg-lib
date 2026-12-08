@@ -98,6 +98,26 @@
   .surface-panel {
     @apply rounded-xl border border-border bg-card;
   }
+
+  /*
+   * Location tree rows indent by depth, in logical (RTL-safe) space. Deep trees stop
+   * indenting on narrow screens so names keep room; the row marks excess depth instead.
+   */
+  .location-tree-row {
+    --location-indent-step: 1.25rem;
+    padding-inline-start: calc(
+      0.75rem + min(var(--location-depth, 0), 8) * var(--location-indent-step)
+    );
+  }
+
+  @media (max-width: 40rem) {
+    .location-tree-row {
+      --location-indent-step: 1rem;
+      padding-inline-start: calc(
+        0.75rem + min(var(--location-depth, 0), 4) * var(--location-indent-step)
+      );
+    }
+  }
 }
 
 @layer base {
