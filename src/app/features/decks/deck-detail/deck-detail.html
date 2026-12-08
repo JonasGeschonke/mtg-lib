@@ -331,16 +331,25 @@
 
         <div class="space-y-4 py-2">
           @if (editError(); as message) {
-            <p class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
-              {{ message }}
-            </p>
+            <app-inline-error title="Deck not saved" [message]="message" />
           }
 
           <div class="space-y-2">
             <label hlmLabel for="edit-deck-name">Name</label>
-            <input hlmInput id="edit-deck-name" type="text" formControlName="name" />
+            <input
+              hlmInput
+              id="edit-deck-name"
+              type="text"
+              formControlName="name"
+              [attr.aria-invalid]="editForm.controls.name.touched && editForm.controls.name.invalid"
+              [attr.aria-describedby]="
+                editForm.controls.name.touched && editForm.controls.name.invalid
+                  ? 'edit-deck-name-error'
+                  : null
+              "
+            />
             @if (editForm.controls.name.touched && editForm.controls.name.invalid) {
-              <p class="text-xs text-destructive">A Deck needs a name.</p>
+              <app-field-error id="edit-deck-name-error" message="A Deck needs a name." />
             }
           </div>
 
@@ -389,9 +398,7 @@
 
         <div class="space-y-4 py-2">
           @if (archiveError(); as message) {
-            <p class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
-              {{ message }}
-            </p>
+            <app-inline-error title="Deck not archived" [message]="message" />
           }
 
           @if (hasAssignedCopies()) {
@@ -401,15 +408,20 @@
                 id="archive-destination"
                 class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
                 formControlName="destinationId"
+                [attr.aria-invalid]="destinationOptions().length === 0"
+                [attr.aria-describedby]="
+                  destinationOptions().length === 0 ? 'archive-destination-error' : null
+                "
               >
                 @for (location of destinationOptions(); track location.id) {
                   <option [value]="location.id">{{ location.name }}</option>
                 }
               </select>
               @if (destinationOptions().length === 0) {
-                <p class="text-xs text-destructive">
-                  Create another Location before archiving this Deck.
-                </p>
+                <app-field-error
+                  id="archive-destination-error"
+                  message="Create another Location before archiving this Deck."
+                />
               }
             </div>
           } @else {
@@ -450,10 +462,7 @@
 
       <div class="max-h-[70vh] space-y-4 overflow-y-auto py-2 pe-1">
         @if (addError(); as message) {
-          <div hlmAlert variant="destructive">
-            <h3 hlmAlertTitle>Card not added</h3>
-            <p hlmAlertDescription>{{ message }}</p>
-          </div>
+          <app-inline-error title="Card not added" [message]="message" />
         }
 
         <form class="flex gap-2" [formGroup]="searchForm" (ngSubmit)="searchCards()">
@@ -545,10 +554,7 @@
 
       <div class="max-h-[70vh] space-y-4 overflow-y-auto py-2 pe-1">
         @if (assignError(); as message) {
-          <div hlmAlert variant="destructive">
-            <h3 hlmAlertTitle>Card Copy not assigned</h3>
-            <p hlmAlertDescription>{{ message }}</p>
-          </div>
+          <app-inline-error title="Card Copy not assigned" [message]="message" />
         }
 
         <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_14rem]">
@@ -685,9 +691,7 @@
 
       <div class="space-y-4 py-2">
         @if (unassignError(); as message) {
-          <p class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
-            {{ message }}
-          </p>
+          <app-inline-error title="Card Copy not unassigned" [message]="message" />
         }
 
         <div class="space-y-2">

@@ -45,6 +45,7 @@ CI runs these on every pull request.
 - `docs/cloud.md` — Supabase Cloud project, auth settings, functions, sync, backup, and upgrade
 - `docs/development.md` — local setup, runtime configuration, project layout
 - `docs/auth.md` — email/password accounts, first-Administrator bootstrap, and account recovery
+- `docs/error-presentation.md` — inline, dialog, and field error conventions
 - `docs/adr/` — architecture decisions
 - `GLOSSARY.md` — canonical domain language
 - `docs/future-work.md` — deliberately out of scope for v1

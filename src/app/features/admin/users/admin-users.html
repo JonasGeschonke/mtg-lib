@@ -118,10 +118,7 @@
 
       <div class="space-y-4 py-2">
         @if (formError(); as message) {
-          <div hlmAlert variant="destructive">
-            <h3 hlmAlertTitle>Account not created</h3>
-            <p hlmAlertDescription>{{ message }}</p>
-          </div>
+          <app-inline-error title="Account not created" [message]="message" />
         }
 
         <div class="space-y-2">
@@ -136,9 +133,14 @@
             [attr.aria-invalid]="
               createForm.controls.email.touched && createForm.controls.email.invalid
             "
+            [attr.aria-describedby]="
+              createForm.controls.email.touched && createForm.controls.email.invalid
+                ? 'new-email-error'
+                : null
+            "
           />
           @if (createForm.controls.email.touched && createForm.controls.email.invalid) {
-            <p class="text-xs text-destructive">Enter a valid email address.</p>
+            <app-field-error id="new-email-error" message="Enter a valid email address." />
           }
         </div>
 
@@ -165,9 +167,17 @@
             [attr.aria-invalid]="
               createForm.controls.password.touched && createForm.controls.password.invalid
             "
+            [attr.aria-describedby]="
+              createForm.controls.password.touched && createForm.controls.password.invalid
+                ? 'new-password-error'
+                : null
+            "
           />
           @if (createForm.controls.password.touched && createForm.controls.password.invalid) {
-            <p class="text-xs text-destructive">Use at least {{ minPasswordLength }} characters.</p>
+            <app-field-error
+              id="new-password-error"
+              message="Use at least {{ minPasswordLength }} characters."
+            />
           }
         </div>
       </div>
@@ -199,10 +209,7 @@
 
       <div class="space-y-4 py-2">
         @if (formError(); as message) {
-          <div hlmAlert variant="destructive">
-            <h3 hlmAlertTitle>Password not reset</h3>
-            <p hlmAlertDescription>{{ message }}</p>
-          </div>
+          <app-inline-error title="Password not reset" [message]="message" />
         }
 
         <div class="space-y-2">
@@ -216,9 +223,17 @@
             [attr.aria-invalid]="
               resetForm.controls.password.touched && resetForm.controls.password.invalid
             "
+            [attr.aria-describedby]="
+              resetForm.controls.password.touched && resetForm.controls.password.invalid
+                ? 'reset-password-error'
+                : null
+            "
           />
           @if (resetForm.controls.password.touched && resetForm.controls.password.invalid) {
-            <p class="text-xs text-destructive">Use at least {{ minPasswordLength }} characters.</p>
+            <app-field-error
+              id="reset-password-error"
+              message="Use at least {{ minPasswordLength }} characters."
+            />
           }
         </div>
       </div>

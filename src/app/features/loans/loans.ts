@@ -7,7 +7,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -41,6 +41,8 @@ import {
 import { LocationNode, LocationService } from '../../core/locations/location.service';
 import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
+import { FieldError } from '../../shared/ui/field-error/field-error';
+import { InlineError } from '../../shared/ui/inline-error/inline-error';
 import { LoadingState } from '../../shared/ui/loading-state/loading-state';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
 
@@ -60,6 +62,8 @@ import { PageHeader } from '../../shared/ui/page-header/page-header';
     HlmTextareaImports,
     EmptyState,
     ErrorState,
+    FieldError,
+    InlineError,
     LoadingState,
     PageHeader,
   ],
@@ -115,8 +119,8 @@ export class Loans {
   readonly selectedCount = computed(() => this.selectedCopyIds().length);
 
   readonly form = this._formBuilder.group({
-    borrowerId: [''],
-    destinationId: [''],
+    borrowerId: ['', Validators.required],
+    destinationId: ['', Validators.required],
     note: [''],
   });
 
@@ -220,17 +224,12 @@ export class Loans {
   async create(): Promise<void> {
     if (this.submitting()) return;
 
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+
     const value = this.form.getRawValue();
-
-    if (value.borrowerId === '') {
-      this.formError.set('Choose the User borrowing the Card Copies.');
-      return;
-    }
-
-    if (value.destinationId === '') {
-      this.formError.set('Choose where the borrowed Card Copies will live.');
-      return;
-    }
 
     if (this.selectedCopyIds().length === 0) {
       this.formError.set('Choose at least one Card Copy to lend.');
