@@ -243,18 +243,35 @@ That is expected.
 
 ### Run it as a TrueNAS custom app
 
-If you prefer the Apps UI:
+TrueNAS's **Install via YAML** editor does **not** read `deploy/truenas/.env` and does not
+interpolate `${VAR}` references. Pasting `docker-compose.yml` directly therefore fails with
+errors such as `required variable ... is missing a value`, and the fallback `down` action fails
+for the same reason.
 
-1. Create the dataset and clone the repository as above so `STACK_DIR` and `REPO_DIR` exist.
-2. Paste `docker-compose.yml` into **Apps → Discover → Install via YAML**.
-3. Add the variables from `.env` in the UI's environment section. At minimum set `PUBLIC_HOST`,
-   `POSTGRES_PASSWORD`, `JWT_SECRET`, `ANON_KEY`, `SERVICE_ROLE_KEY`, `PG_META_CRYPTO_KEY`,
-   `STACK_DIR`, and `REPO_DIR` to absolute paths.
-4. Build the app image outside the UI (on a workstation or over SSH) and make it available to
-   the TrueNAS Docker daemon, or push it to a registry and set `APP_IMAGE` to that reference.
-   The UI's Compose support is not a reliable build environment.
+Render a self-contained copy on the NAS instead:
+
+```bash
+cd /mnt/tank/apps/mtg-lib/deploy/truenas
+./generate-env.sh --host mtg.home.arpa
+# set STACK_DIR and REPO_DIR to absolute paths in .env
+./render-for-truenas.sh
+```
+
+`render-for-truenas.sh` runs `docker compose config` and writes `truenas-app.yaml` with every
+variable resolved to a literal value. In TrueNAS:
+
+1. Open **Apps → Discover → Install via YAML**.
+2. Set the app **Name** to a value TrueNAS accepts: lowercase letters, digits, and hyphens only,
+   starting with a letter and ending with a letter or digit. Use `mtg-lib`. Names such as
+   `MTG-Lib`, `mtg_lib`, `mtg lib`, and `mtg-lib.` are rejected before the YAML is parsed.
+3. Paste the contents of `truenas-app.yaml` into **Custom Config**.
+4. Set `APP_IMAGE` to an image the TrueNAS Docker daemon can build or pull. Building through the
+   UI is possible with an absolute build context, but running `docker compose build app` over SSH
+   is more predictable. Otherwise push the image to a registry and use that reference.
 5. Do not enable the `studio` or `tools` profiles from the UI unless you have also supplied their
    variables and host paths.
+
+`truenas-app.yaml` contains real secrets. It is gitignored, but treat it like `.env`.
 
 ### Dataset and permissions
 
@@ -373,6 +390,25 @@ docker compose up -d
 without a fresh backup.
 
 ## Troubleshooting
+
+### A failed TrueNAS custom app cannot be removed
+
+The Apps UI reports `Failed 'down' action` when the stored Compose file itself is invalid or
+unresolved. Read the actual Compose error first:
+
+```bash
+sudo tail -100 /var/log/app_lifecycle.log
+```
+
+If the app has no running Docker resources and the YAML is the only problem, remove the failed
+custom app with:
+
+```bash
+sudo midclt call --job app.delete mtg-lib '{"force_remove_custom_app": true}'
+```
+
+Then reinstall with the rendered `truenas-app.yaml` from above. Do not delete directories under
+`/mnt/.ix-apps` by hand.
 
 ### `migrate` fails
 
