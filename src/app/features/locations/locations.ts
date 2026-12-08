@@ -74,6 +74,8 @@ export class Locations {
   readonly formError = signal<string | null>(null);
 
   readonly locationTypes = LOCATION_TYPES;
+  /** Narrow screens stop indenting past this depth; the excess depth is shown as a marker. */
+  readonly depthCap = 4;
   readonly treeRows = computed<LocationTreeRow[]>(() => flattenLocationTree(this.nodes()));
   readonly labelTargets = computed(() =>
     this.nodes().map((node) => ({ id: node.id, name: node.name })),
@@ -117,6 +119,7 @@ export class Locations {
   }
 
   openLabels(): void {
+    if (this.nodes().length === 0) return;
     this._labelDialog().open();
   }
 
@@ -157,7 +160,12 @@ export class Locations {
     return node.locationType ?? 'unclassified';
   }
 
-  indentClass(depth: number): string {
-    return `padding-left: ${Math.min(depth, 8) * 1.25 + 0.75}rem`;
+  indentStyle(depth: number): Record<string, string> {
+    return { '--location-depth': String(depth) };
+  }
+
+  /** Marks depths past the narrow-screen indent cap so deep rows stay distinguishable. */
+  depthOverflow(depth: number): string {
+    return depth > this.depthCap ? '↳'.repeat(depth - this.depthCap) : '';
   }
 }
