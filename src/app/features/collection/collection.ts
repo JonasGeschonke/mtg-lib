@@ -2,7 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideSearch, lucideX } from '@ng-icons/lucide';
+import {
+  lucideArrowDown,
+  lucideArrowUp,
+  lucideArrowUpDown,
+  lucideSearch,
+  lucideX,
+} from '@ng-icons/lucide';
+import { BrnHoverCardImports } from '@spartan-ng/brain/hover-card';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
@@ -43,6 +50,12 @@ const GROUP_BY: readonly { value: CollectionGroupBy; label: string }[] = [
   { value: 'location', label: 'Location' },
 ];
 
+type CollectionView = 'list' | 'table';
+type CopySortColumn = 'name' | 'location';
+type SortDirection = 'asc' | 'desc';
+
+const PREVIEW_DELAY = 750;
+
 @Component({
   selector: 'app-collection',
   imports: [
@@ -52,6 +65,7 @@ const GROUP_BY: readonly { value: CollectionGroupBy; label: string }[] = [
     HlmButtonImports,
     HlmInputImports,
     HlmLabelImports,
+    BrnHoverCardImports,
     EmptyState,
     ErrorState,
     FilterBar,
@@ -64,7 +78,9 @@ const GROUP_BY: readonly { value: CollectionGroupBy; label: string }[] = [
     PageHeader,
     AppSelect,
   ],
-  providers: [provideIcons({ lucideSearch, lucideX })],
+  providers: [
+    provideIcons({ lucideArrowDown, lucideArrowUp, lucideArrowUpDown, lucideSearch, lucideX }),
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './collection.html',
 })
@@ -74,6 +90,9 @@ export class Collection {
 
   readonly filters = signal<CollectionFilters>(defaultCollectionFilters());
   readonly groupBy = signal<CollectionGroupBy>('card');
+  readonly view = signal<CollectionView>('list');
+  readonly sortColumn = signal<CopySortColumn>('name');
+  readonly sortDirection = signal<SortDirection>('asc');
   readonly result = signal<CollectionResult | null>(null);
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
@@ -82,10 +101,35 @@ export class Collection {
   readonly finishes = FINISHES;
   readonly conditions = CONDITIONS;
   readonly groupByOptions = GROUP_BY;
+  readonly previewDelay = PREVIEW_DELAY;
 
   readonly groups = computed<CollectionGroup[]>(() =>
     groupCollectionCopies(this.result()?.items ?? [], this.groupBy()),
   );
+
+  readonly sortLabel = computed(() => (this.sortColumn() === 'name' ? 'Card' : 'Location'));
+
+  readonly tableRows = computed(() => {
+    const column = this.sortColumn();
+    const direction = this.sortDirection() === 'asc' ? 1 : -1;
+
+    return [...(this.result()?.items ?? [])].sort((left, right) => {
+      const leftValue = column === 'name' ? left.card.name : left.location.name;
+      const rightValue = column === 'name' ? right.card.name : right.location.name;
+      const primary = leftValue.localeCompare(rightValue, 'en', {
+        sensitivity: 'base',
+        numeric: true,
+      });
+      if (primary !== 0) return primary * direction;
+
+      return (
+        left.card.name.localeCompare(right.card.name, 'en', {
+          sensitivity: 'base',
+          numeric: true,
+        }) * direction
+      );
+    });
+  });
 
   readonly distinctCards = computed(() => {
     const items = this.result()?.items ?? [];
@@ -195,6 +239,30 @@ export class Collection {
     this.groupBy.set(groupBy);
   }
 
+  setView(view: CollectionView): void {
+    this.view.set(view);
+  }
+
+  sortBy(column: CopySortColumn): void {
+    if (this.sortColumn() === column) {
+      this.sortDirection.update((direction) => (direction === 'asc' ? 'desc' : 'asc'));
+      return;
+    }
+
+    this.sortColumn.set(column);
+    this.sortDirection.set('asc');
+  }
+
+  ariaSort(column: CopySortColumn): 'ascending' | 'descending' | 'none' {
+    if (this.sortColumn() !== column) return 'none';
+    return this.sortDirection() === 'asc' ? 'ascending' : 'descending';
+  }
+
+  sortIcon(column: CopySortColumn): string {
+    if (this.sortColumn() !== column) return 'lucideArrowUpDown';
+    return this.sortDirection() === 'asc' ? 'lucideArrowUp' : 'lucideArrowDown';
+  }
+
   reset(): void {
     this.filters.set(defaultCollectionFilters());
     void this.search();
@@ -232,9 +300,32 @@ export class Collection {
     return `${set} · #${printing.collectorNumber} · ${printing.rarity} · ${printing.language}`;
   }
 
+  printingSummary(copy: CollectionCopy): string {
+    const printing = copy.printing;
+    if (printing === null) return 'No specific Printing';
+    const set = printing.setName ?? printing.setCode.toUpperCase();
+    return `${set} · #${printing.collectorNumber}`;
+  }
+
   copyAttributes(copy: CollectionCopy): string {
     if (copy.isProxy) return 'Proxy';
     return `${copy.finish ?? '—'} · ${copy.condition ?? '—'}`;
+  }
+
+  finishLabel(copy: CollectionCopy): string {
+    return copy.isProxy ? '—' : (copy.finish ?? '—');
+  }
+
+  conditionLabel(copy: CollectionCopy): string {
+    return copy.isProxy ? '—' : (copy.condition ?? '—');
+  }
+
+  languageLabel(copy: CollectionCopy): string {
+    return copy.language ?? '—';
+  }
+
+  custodianLabel(copy: CollectionCopy): string {
+    return copy.custodian.displayName ?? 'another User';
   }
 
   purchaseLabel(copy: CollectionCopy): string | null {

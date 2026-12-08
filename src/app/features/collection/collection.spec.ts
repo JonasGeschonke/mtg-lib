@@ -81,6 +81,29 @@ function text(fixture: { nativeElement: HTMLElement }): string {
   return (fixture.nativeElement.textContent ?? '').replace(/\s+/g, ' ');
 }
 
+function clickButton(fixture: Awaited<ReturnType<typeof render>>, label: string): void {
+  const button = [...fixture.nativeElement.querySelectorAll('button')].find(
+    (candidate) => candidate.textContent?.trim() === label,
+  ) as HTMLButtonElement | undefined;
+
+  button?.click();
+  fixture.detectChanges();
+}
+
+async function showTable(fixture: Awaited<ReturnType<typeof render>>) {
+  clickButton(fixture, 'Table');
+}
+
+function tableRowNames(fixture: Awaited<ReturnType<typeof render>>): string[] {
+  return [...fixture.nativeElement.querySelectorAll('tbody tr')].map((row) =>
+    ((row as HTMLElement).querySelector('a')?.textContent ?? '').trim(),
+  );
+}
+
+function preview(): HTMLElement | null {
+  return document.querySelector('[data-copy-preview]');
+}
+
 describe('Collection', () => {
   it('announces the result count', async () => {
     const fixture = await render({ items: [makeCopy()], total: 1, truncated: false });
@@ -125,5 +148,117 @@ describe('Collection', () => {
     );
     expect(pressed).toContain('true');
     expect(pressed).toContain('false');
+  });
+
+  it('switches between the grouped list and the flat table without losing the filtered copies', async () => {
+    const fixture = await render({
+      items: [
+        makeCopy(),
+        makeCopy({
+          id: 'copy-2',
+          card: { ...makeCopy().card, id: 'card-2', name: 'Arcane Signet' },
+        }),
+      ],
+      total: 2,
+      truncated: false,
+    });
+
+    expect(fixture.nativeElement.querySelector('table')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('section').length).toBeGreaterThan(0);
+
+    await showTable(fixture);
+
+    expect(fixture.nativeElement.querySelector('table')).not.toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('tbody tr')).toHaveLength(2);
+    expect(text(fixture)).toContain('Arcane Signet');
+    expect(text(fixture)).toContain('Binder A');
+    expect(fixture.nativeElement.querySelector('section')).toBeNull();
+
+    clickButton(fixture, 'List');
+
+    expect(fixture.nativeElement.querySelector('table')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('section').length).toBeGreaterThan(0);
+  });
+
+  it('sorts the table by card name and location', async () => {
+    const fixture = await render({
+      items: [
+        makeCopy(),
+        makeCopy({
+          id: 'copy-2',
+          card: { ...makeCopy().card, id: 'card-2', name: 'Arcane Signet' },
+          location: { id: 'location-2', name: 'Case B', parentId: null },
+        }),
+      ],
+      total: 2,
+      truncated: false,
+    });
+
+    await showTable(fixture);
+
+    expect(tableRowNames(fixture)).toEqual(['Arcane Signet', 'Sol Ring']);
+
+    const locationHeader = fixture.nativeElement.querySelector(
+      'th [data-sort-column="location"]',
+    ) as HTMLButtonElement;
+    locationHeader.click();
+    fixture.detectChanges();
+    expect(tableRowNames(fixture)).toEqual(['Sol Ring', 'Arcane Signet']);
+    expect(locationHeader.closest('th')?.getAttribute('aria-sort')).toBe('ascending');
+
+    locationHeader.click();
+    fixture.detectChanges();
+    expect(tableRowNames(fixture)).toEqual(['Arcane Signet', 'Sol Ring']);
+    expect(locationHeader.closest('th')?.getAttribute('aria-sort')).toBe('descending');
+  });
+
+  it('opens the preview after a 750 ms hover and restarts the delay on re-entry', async () => {
+    const fixture = await render({ items: [makeCopy()], total: 1, truncated: false });
+    await showTable(fixture);
+    vi.useFakeTimers();
+
+    try {
+      const row = fixture.nativeElement.querySelector('tbody tr') as HTMLElement;
+
+      row.dispatchEvent(new MouseEvent('mouseenter'));
+      vi.advanceTimersByTime(700);
+      expect(preview()).toBeNull();
+
+      vi.advanceTimersByTime(60);
+      expect(preview()).not.toBeNull();
+      expect(preview()?.textContent).toContain('Sol Ring');
+      expect(preview()?.textContent).toContain('Commander Legends');
+      expect(preview()?.textContent).toContain('Binder A');
+      expect(preview()?.textContent).toContain('Alice');
+
+      row.dispatchEvent(new MouseEvent('mouseleave'));
+      vi.advanceTimersByTime(700);
+      expect(preview()).toBeNull();
+
+      row.dispatchEvent(new MouseEvent('mouseenter'));
+      vi.advanceTimersByTime(700);
+      expect(preview()).toBeNull();
+
+      vi.advanceTimersByTime(60);
+      expect(preview()).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('opens the same preview when a table row receives keyboard focus', async () => {
+    const fixture = await render({ items: [makeCopy()], total: 1, truncated: false });
+    await showTable(fixture);
+    vi.useFakeTimers();
+
+    try {
+      const row = fixture.nativeElement.querySelector('tbody tr') as HTMLElement;
+      row.focus();
+      vi.advanceTimersByTime(760);
+
+      expect(preview()?.textContent).toContain('Sol Ring');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
