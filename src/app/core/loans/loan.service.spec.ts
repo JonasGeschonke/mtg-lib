@@ -59,8 +59,8 @@ describe('Loan direction helpers', () => {
 
   it('labels the same Loan for each party', () => {
     const loan = makeLoan();
-    expect(loanDirectionLabel(loan, 'alice')).toBe('Lent');
-    expect(loanDirectionLabel(loan, 'bob')).toBe('Borrowed');
+    expect(loanDirectionLabel(loan, 'alice')).toBe('Lent by me');
+    expect(loanDirectionLabel(loan, 'bob')).toBe('Borrowed by me');
     expect(loanDirectionLabel(loan, 'cara')).toBe('Between others');
   });
 });
