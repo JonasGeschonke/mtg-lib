@@ -168,6 +168,18 @@ describe('CollectionService', () => {
     });
   });
 
+  it('can read only the total without loading a full page of Copies', async () => {
+    const rpc = vi
+      .fn()
+      .mockResolvedValue({ data: { items: [], total: 42, truncated: true }, error: null });
+    const service = configure({ rpc });
+
+    await expect(service.countCopies(defaultCollectionFilters())).resolves.toBe(42);
+    expect(rpc).toHaveBeenCalledWith('list_collection_copies', {
+      filters: { limit: 1 },
+    });
+  });
+
   it('creates one row per requested copy for the signed-in Owner', async () => {
     const select = vi.fn().mockResolvedValue({ data: [{ id: 'a' }, { id: 'b' }], error: null });
     const insert = vi.fn().mockReturnValue({ select });
