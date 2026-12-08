@@ -7,8 +7,12 @@ import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
   imports: [HlmSpinnerImports],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="flex min-h-40 flex-col items-center justify-center gap-3 text-muted-foreground">
-      <hlm-spinner [aria-label]="label()" />
+    <div
+      class="flex min-h-40 flex-col items-center justify-center gap-3 text-muted-foreground"
+      role="status"
+      aria-live="polite"
+    >
+      <hlm-spinner aria-hidden="true" />
       <p class="text-sm">{{ label() }}</p>
     </div>
   `,

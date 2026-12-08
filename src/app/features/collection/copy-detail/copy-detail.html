@@ -28,9 +28,11 @@
         </button>
       }
     } @else {
-      <span hlmBadge variant="secondary"
-        >Read-only · owned by {{ copy.owner.displayName ?? 'another User' }}</span
-      >
+      <span hlmBadge variant="secondary" class="max-w-full">
+        <span class="min-w-0 truncate">
+          Read-only · owned by {{ copy.owner.displayName ?? 'another User' }}
+        </span>
+      </span>
     }
 
     <hlm-alert-dialog #archiveDialog="hlmAlertDialog">
