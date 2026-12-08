@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideAlertTriangle,
+  lucideArrowLeft,
   lucideCheck,
   lucideFileText,
   lucidePlus,
@@ -29,6 +30,7 @@ import {
   IMPORT_FIELD_LABELS,
   ImportBatch,
   ImportField,
+  ImportProblemRow,
   ImportReview,
   ImportReviewCounts,
   ImportReviewRow,
@@ -37,6 +39,7 @@ import {
   ParsedImport,
 } from '../../core/imports/import-types';
 import { sha256Hex } from '../../core/imports/sha256';
+import { ErrorState } from '../../shared/ui/error-state/error-state';
 import { InlineError } from '../../shared/ui/inline-error/inline-error';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
 import { LocationPathPipe } from '../../shared/ui/location-path/location-path.pipe';
@@ -52,6 +55,18 @@ interface RemapDraft {
 
 const VISIBLE_ROWS = 150;
 
+interface WizardStep {
+  readonly id: Step;
+  readonly label: string;
+}
+
+const WIZARD_STEPS: readonly WizardStep[] = [
+  { id: 'choose', label: 'Choose file' },
+  { id: 'review', label: 'Review' },
+  { id: 'applying', label: 'Import' },
+  { id: 'done', label: 'Summary' },
+];
+
 @Component({
   selector: 'app-import',
   imports: [
@@ -63,6 +78,7 @@ const VISIBLE_ROWS = 150;
     HlmLabelImports,
     HlmSpinnerImports,
     HlmTextareaImports,
+    ErrorState,
     InlineError,
     PageHeader,
     LocationPathPipe,
@@ -71,6 +87,7 @@ const VISIBLE_ROWS = 150;
   providers: [
     provideIcons({
       lucideAlertTriangle,
+      lucideArrowLeft,
       lucideCheck,
       lucideFileText,
       lucidePlus,
@@ -97,6 +114,7 @@ export class ImportPage {
   readonly errorMessage = signal<string | null>(null);
 
   readonly locations = signal<LocationNode[]>([]);
+  readonly locationsError = signal<string | null>(null);
   readonly destinationId = signal('');
   readonly parentId = signal('');
   readonly recreateBinders = signal(true);
@@ -119,6 +137,10 @@ export class ImportPage {
   readonly locationTypes = LOCATION_TYPES;
   readonly visibleLimit = VISIBLE_ROWS;
   readonly formatLabel = importFormatLabel;
+  readonly steps = WIZARD_STEPS;
+  readonly currentStepIndex = computed(() =>
+    this.steps.findIndex((item) => item.id === this.step()),
+  );
 
   readonly destinationOptions = computed(() => this.locations());
   readonly parentOptions = computed(() =>
@@ -148,6 +170,10 @@ export class ImportPage {
     return this.showAllRows() ? rows : rows.slice(0, VISIBLE_ROWS);
   });
   readonly reviewCounts = computed(() => this.review()?.counts ?? null);
+  readonly hasStoredSummary = computed(() => (this.review()?.batch.summary ?? null) !== null);
+  readonly canSubmitReview = computed(
+    () => !this.applying() && (this.resolvedRows().length > 0 || this.hasStoredSummary()),
+  );
   readonly canReview = computed(
     () =>
       this.parsed() !== null &&
@@ -155,6 +181,14 @@ export class ImportPage {
       this.destinationId() !== '' &&
       !this.staging(),
   );
+  /** Why the Review import button is unavailable, so the disabled button can explain itself. */
+  readonly reviewBlockedReason = computed(() => {
+    if (this.staging()) return null;
+    if (this.parsed() === null) return 'Choose a file or paste a list to enable review.';
+    if (this.rowCount() === 0) return 'No Card rows were found, so there is nothing to review.';
+    if (this.destinationId() === '') return 'Choose a Location to import into.';
+    return null;
+  });
 
   constructor() {
     void this.loadLocations();
@@ -162,6 +196,7 @@ export class ImportPage {
   }
 
   async loadLocations(): Promise<void> {
+    this.locationsError.set(null);
     try {
       const locations = await this._locations.listLocations();
       this.locations.set(locations);
@@ -173,7 +208,7 @@ export class ImportPage {
         this.parentId.set(this.destinationId());
       }
     } catch (error) {
-      this.errorMessage.set(error instanceof Error ? error.message : 'Locations failed to load.');
+      this.locationsError.set(error instanceof Error ? error.message : 'Locations failed to load.');
     }
   }
 
@@ -288,6 +323,12 @@ export class ImportPage {
     const parsed = this.parsed();
     if (parsed === null || !this.canReview()) return;
 
+    // Stepping back to file choice keeps the review, so return to it without re-staging.
+    if (this.review() !== null && this.batchId() !== null) {
+      this.step.set('review');
+      return;
+    }
+
     this.staging.set(true);
     this.errorMessage.set(null);
 
@@ -371,6 +412,35 @@ export class ImportPage {
     }
   }
 
+  /** The review screen's primary button imports pending rows, or reopens a stored summary. */
+  primaryAction(): void {
+    if (this.resolvedRows().length > 0) {
+      void this.applyImport();
+    } else {
+      this.viewSummary();
+    }
+  }
+
+  viewSummary(): void {
+    const review = this.review();
+    const batch = review?.batch;
+    if (review === null || batch === undefined || batch.summary === null) return;
+
+    const stored = batch.summary;
+    this.summary.set({
+      batch,
+      importedThisRun: stored.importedThisRun ?? 0,
+      alreadyImported: stored.alreadyImported ?? 0,
+      skippedThisRun: stored.skippedThisRun ?? 0,
+      unresolved: stored.unresolved ?? 0,
+      errors: stored.errors ?? 0,
+      locationsCreated: stored.locationsCreated ?? 0,
+      unresolvedRows: review.rows.filter((row) => row.status === 'unresolved').map(problemRow),
+      errorRows: review.rows.filter((row) => row.status === 'error').map(problemRow),
+    });
+    this.step.set('done');
+  }
+
   remapDraft(rowNumber: number): RemapDraft {
     return (
       this.remapDrafts()[rowNumber] ?? {
@@ -418,7 +488,16 @@ export class ImportPage {
     }
   }
 
+  /** Step back to file choice without discarding the parsed file, mapping, or review. */
+  backToChoose(): void {
+    if (this.step() === 'choose' || this.applying()) return;
+    this.step.set('choose');
+  }
+
   startOver(): void {
+    // Never reset while an apply request is in flight; it still reports into this state.
+    if (this.applying()) return;
+
     this.step.set('choose');
     this.fileName.set(null);
     this.fileText.set('');
@@ -472,7 +551,6 @@ export class ImportPage {
 
   rowBadgeVariant(row: ImportReviewRow): 'secondary' | 'outline' | 'destructive' {
     if (row.status === 'error') return 'destructive';
-    if (row.status === 'unresolved') return 'destructive';
     if (row.status === 'imported') return 'secondary';
     return 'outline';
   }
@@ -560,6 +638,16 @@ export class ImportPage {
     }
     this.remapDrafts.set(drafts);
   }
+}
+
+function problemRow(row: ImportReviewRow): ImportProblemRow {
+  return {
+    rowNumber: row.rowNumber,
+    name: row.query.name,
+    setCode: row.query.setCode,
+    collectorNumber: row.query.collectorNumber,
+    reason: row.error,
+  };
 }
 
 function replaceReviewRow(review: ImportReview, updated: ImportReviewRow): ImportReview {
