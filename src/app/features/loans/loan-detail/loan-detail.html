@@ -202,12 +202,15 @@
             <label hlmLabel for="return-destination">Destination</label>
             <select
               id="return-destination"
-              class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+              appSelect
+              class="w-full"
               [formControl]="returnForm.controls.destinationId"
             >
               <option value="">Choose a Location</option>
               @for (location of locations(); track location.id) {
-                <option [value]="location.id">{{ location.name }}</option>
+                <option [value]="location.id">
+                  {{ location | locationPath: locations() }}
+                </option>
               }
             </select>
           </div>

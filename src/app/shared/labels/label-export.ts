@@ -17,6 +17,7 @@ import {
   buildLabelSvg,
 } from '../../core/labels/label-export';
 import { AppConfigService } from '../../core/runtime-config/app-config.service';
+import { AppSelect } from '../ui/select/app-select';
 
 /**
  * Reusable QR Label preview and download panel.
@@ -26,7 +27,7 @@ import { AppConfigService } from '../../core/runtime-config/app-config.service';
  */
 @Component({
   selector: 'app-label-export',
-  imports: [HlmButtonImports, HlmLabelImports],
+  imports: [HlmButtonImports, HlmLabelImports, AppSelect],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-4">
@@ -35,7 +36,7 @@ import { AppConfigService } from '../../core/runtime-config/app-config.service';
           <label hlmLabel for="label-size">Label size</label>
           <select
             id="label-size"
-            class="h-9 rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+            appSelect
             [value]="sizeId()"
             (change)="setSize($any($event.target).value)"
           >
@@ -49,7 +50,7 @@ import { AppConfigService } from '../../core/runtime-config/app-config.service';
           <label hlmLabel for="label-sheet-size">Sheet size</label>
           <select
             id="label-sheet-size"
-            class="h-9 rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+            appSelect
             [value]="pageSizeId()"
             (change)="setPageSize($any($event.target).value)"
           >

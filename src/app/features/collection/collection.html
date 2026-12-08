@@ -12,133 +12,140 @@
   </button>
 </app-page-header>
 
-<div class="surface-panel mt-6 space-y-4 p-4">
-  <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-    <form class="flex flex-1 flex-col gap-3 sm:flex-row sm:items-end" (submit)="onSubmit($event)">
-      <div class="flex-1 space-y-2">
-        <label hlmLabel for="collection-query">Search your Collection</label>
+<app-filter-panel class="mt-6 block" [activeCount]="activeFilterCount()">
+  <div class="space-y-4">
+    <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+      <form appFilterBar class="flex-1" (submit)="onSubmit($event)">
+        <div class="flex-1 space-y-2">
+          <label hlmLabel for="collection-query">Search your Collection</label>
+          <input
+            hlmInput
+            id="collection-query"
+            type="search"
+            placeholder="Card name, type line, set…"
+            [value]="filters().q"
+            (input)="setQuery($event)"
+          />
+        </div>
+        <button hlmBtn type="submit">
+          <ng-icon name="lucideSearch" />
+          Search
+        </button>
+      </form>
+
+      <div
+        appFilterGroup="Group by"
+        class="inline-flex self-start rounded-lg border border-border p-1"
+      >
+        @for (option of groupByOptions; track option.value) {
+          <button
+            appFilterChip
+            variant="segment"
+            [pressed]="groupBy() === option.value"
+            (click)="setGroupBy(option.value)"
+          >
+            {{ option.label }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="space-y-2">
+        <label hlmLabel for="collection-location">Location</label>
+        <select
+          appSelect
+          id="collection-location"
+          class="w-full"
+          [value]="locationValue()"
+          (change)="setLocation($event)"
+        >
+          <option value="">Any Location</option>
+          @for (location of locations(); track location.id) {
+            <option [value]="location.id">{{ location | locationPath: locations() }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="space-y-2">
+        <label hlmLabel for="collection-proxy">Copy type</label>
+        <select
+          appSelect
+          id="collection-proxy"
+          class="w-full"
+          [value]="proxyValue()"
+          (change)="setProxy($event)"
+        >
+          <option value="any">Proxies and genuine copies</option>
+          <option value="genuine">Genuine copies</option>
+          <option value="proxy">Proxies only</option>
+        </select>
+      </div>
+
+      <div class="space-y-2">
+        <label hlmLabel for="collection-archived">Archive</label>
+        <select
+          appSelect
+          id="collection-archived"
+          class="w-full"
+          [value]="archivedValue()"
+          (change)="setArchived($event)"
+        >
+          <option value="active">Active Card Copies</option>
+          <option value="archived">Archived Card Copies</option>
+        </select>
+      </div>
+
+      <div class="space-y-2">
+        <label hlmLabel for="collection-language">Language</label>
         <input
           hlmInput
-          id="collection-query"
-          type="search"
-          placeholder="Card name, type line, set…"
-          [value]="filters().q"
-          (input)="setQuery($event)"
+          id="collection-language"
+          type="text"
+          maxlength="8"
+          placeholder="Any language, e.g. en"
+          [value]="languageValue()"
+          (input)="setLanguage($event)"
         />
       </div>
-      <button hlmBtn type="submit">
-        <ng-icon name="lucideSearch" />
-        Search
-      </button>
-    </form>
-
-    <div class="inline-flex self-start rounded-lg border border-border p-1">
-      @for (option of groupByOptions; track option.value) {
-        <button
-          type="button"
-          [class]="groupByClass(groupBy() === option.value)"
-          (click)="setGroupBy(option.value)"
-        >
-          {{ option.label }}
-        </button>
-      }
-    </div>
-  </div>
-
-  <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-    <div class="space-y-2">
-      <label hlmLabel for="collection-location">Location</label>
-      <select
-        id="collection-location"
-        class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
-        [value]="locationValue()"
-        (change)="setLocation($event)"
-      >
-        <option value="">Any Location</option>
-        @for (location of locations(); track location.id) {
-          <option [value]="location.id">{{ location.name }}</option>
-        }
-      </select>
     </div>
 
-    <div class="space-y-2">
-      <label hlmLabel for="collection-proxy">Copy type</label>
-      <select
-        id="collection-proxy"
-        class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
-        [value]="proxyValue()"
-        (change)="setProxy($event)"
-      >
-        <option value="any">Proxies and genuine copies</option>
-        <option value="genuine">Genuine copies</option>
-        <option value="proxy">Proxies only</option>
-      </select>
-    </div>
-
-    <div class="space-y-2">
-      <label hlmLabel for="collection-archived">Archive</label>
-      <select
-        id="collection-archived"
-        class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
-        [value]="archivedValue()"
-        (change)="setArchived($event)"
-      >
-        <option value="active">Active Card Copies</option>
-        <option value="archived">Archived Card Copies</option>
-      </select>
-    </div>
-
-    <div class="space-y-2">
-      <label hlmLabel for="collection-language">Language</label>
-      <input
-        hlmInput
-        id="collection-language"
-        type="text"
-        maxlength="8"
-        placeholder="Any language, e.g. en"
-        [value]="languageValue()"
-        (change)="setLanguage($event)"
-      />
-    </div>
-  </div>
-
-  <div class="grid gap-4 sm:grid-cols-2">
-    <div class="space-y-2">
-      <p class="text-sm font-medium">Finish</p>
-      <div class="flex flex-wrap gap-1.5">
-        @for (finish of finishes; track finish) {
-          <button
-            type="button"
-            [class]="chipClass(isSelected('finishes', finish))"
-            (click)="toggleFinish(finish)"
-          >
-            {{ finish }}
-          </button>
-        }
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div class="space-y-2">
+        <p class="text-sm font-medium">Finish</p>
+        <div appFilterGroup="Finish" class="flex flex-wrap gap-1.5">
+          @for (finish of finishes; track finish) {
+            <button
+              appFilterChip
+              [pressed]="isSelected('finishes', finish)"
+              (click)="toggleFinish(finish)"
+            >
+              {{ finish }}
+            </button>
+          }
+        </div>
       </div>
-    </div>
 
-    <div class="space-y-2">
-      <p class="text-sm font-medium">Condition</p>
-      <div class="flex flex-wrap gap-1.5">
-        @for (condition of conditions; track condition) {
-          <button
-            type="button"
-            [class]="chipClass(isSelected('conditions', condition))"
-            (click)="toggleCondition(condition)"
-          >
-            {{ condition }}
-          </button>
-        }
+      <div class="space-y-2">
+        <p class="text-sm font-medium">Condition</p>
+        <div appFilterGroup="Condition" class="flex flex-wrap gap-1.5">
+          @for (condition of conditions; track condition) {
+            <button
+              appFilterChip
+              [pressed]="isSelected('conditions', condition)"
+              (click)="toggleCondition(condition)"
+            >
+              {{ condition }}
+            </button>
+          }
+        </div>
       </div>
     </div>
   </div>
-</div>
+</app-filter-panel>
 
 <div class="mt-6">
-  @if (loading()) {
-    <app-loading-state label="Loading your Collection…" />
-  } @else if (errorMessage(); as message) {
+  @if (errorMessage(); as message) {
     <app-error-state
       title="Collection could not be loaded"
       [message]="message"
@@ -170,7 +177,12 @@
           {{ result.total }} {{ result.total === 1 ? 'Card Copy' : 'Card Copies' }} across
           {{ distinctCards() }} {{ distinctCards() === 1 ? 'Card' : 'Cards' }}
         </p>
-        <p>Grouped by {{ groupBy() }}</p>
+        <div class="flex items-center gap-3">
+          @if (loading()) {
+            <app-inline-busy label="Updating results…" />
+          }
+          <p>Grouped by {{ groupBy() }}</p>
+        </div>
       </div>
 
       @if (result.truncated) {
@@ -265,5 +277,7 @@
         }
       </div>
     }
+  } @else {
+    <app-loading-state label="Loading your Collection…" />
   }
 </div>

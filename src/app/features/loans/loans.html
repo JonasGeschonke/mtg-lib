@@ -13,7 +13,7 @@
 </app-page-header>
 
 <div class="surface-panel mt-6 space-y-4 p-4">
-  <form class="flex flex-col gap-3 lg:flex-row lg:items-end" (submit)="onSubmit($event)">
+  <form appFilterBar (submit)="onSubmit($event)">
     <div class="flex-1 space-y-2">
       <label hlmLabel for="loan-query">Search Loans</label>
       <input
@@ -30,7 +30,8 @@
       <label hlmLabel for="loan-state">State</label>
       <select
         id="loan-state"
-        class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+        appSelect
+        class="w-full"
         [value]="filters().state"
         (change)="setState($event)"
       >
@@ -44,7 +45,8 @@
       <label hlmLabel for="loan-role">Role</label>
       <select
         id="loan-role"
-        class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+        appSelect
+        class="w-full"
         [value]="filters().role"
         (change)="setRole($event)"
       >
@@ -167,7 +169,8 @@
             <label hlmLabel for="loan-borrower">Borrower</label>
             <select
               id="loan-borrower"
-              class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+              appSelect
+              class="w-full"
               [formControl]="form.controls.borrowerId"
               [attr.aria-invalid]="
                 form.controls.borrowerId.touched && form.controls.borrowerId.invalid
@@ -195,7 +198,8 @@
             <label hlmLabel for="loan-destination">Destination</label>
             <select
               id="loan-destination"
-              class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+              appSelect
+              class="w-full"
               [formControl]="form.controls.destinationId"
               [attr.aria-invalid]="
                 form.controls.destinationId.touched && form.controls.destinationId.invalid
@@ -208,7 +212,7 @@
             >
               <option value="">Choose a Location</option>
               @for (location of locations(); track location.id) {
-                <option [value]="location.id">{{ location.name }}</option>
+                <option [value]="location.id">{{ location | locationPath: locations() }}</option>
               }
             </select>
             @if (form.controls.destinationId.touched && form.controls.destinationId.invalid) {

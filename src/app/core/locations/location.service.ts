@@ -90,6 +90,52 @@ export interface MoveContentsResult {
 
 export type MoveContentsMode = 'contents' | 'subtreeCopies';
 
+/** The minimum shape needed to label a Location option with its path. */
+export type LocationLike = Pick<LocationNode, 'id' | 'name' | 'parentId'>;
+
+/**
+ * Labels every Location with its full path so options with duplicate names stay distinguishable,
+ * for example "Case A / Binder B / Trades".
+ */
+export function locationPathLabels(
+  locations: readonly LocationLike[],
+): ReadonlyMap<string, string> {
+  const byId = new Map(locations.map((location) => [location.id, location]));
+  const labels = new Map<string, string>();
+
+  const resolve = (location: LocationLike): string => {
+    const known = labels.get(location.id);
+    if (known !== undefined) return known;
+
+    const names: string[] = [];
+    const visited = new Set<string>();
+    let current: LocationLike | undefined = location;
+
+    while (current !== undefined && !visited.has(current.id)) {
+      visited.add(current.id);
+      names.unshift(current.name);
+      current = current.parentId === null ? undefined : byId.get(current.parentId);
+    }
+
+    const label = names.join(' / ');
+    labels.set(location.id, label);
+    return label;
+  };
+
+  for (const location of locations) {
+    resolve(location);
+  }
+
+  return labels;
+}
+
+export function locationPathLabel(
+  location: LocationLike,
+  locations: readonly LocationLike[],
+): string {
+  return locationPathLabels(locations).get(location.id) ?? location.name;
+}
+
 export interface LocationTreeRow {
   readonly node: LocationNode;
   readonly depth: number;
