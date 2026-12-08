@@ -39,8 +39,9 @@ import { NAV_ITEMS } from '../nav-items';
       @for (item of items(); track item.path) {
         <a
           [routerLink]="item.path"
-          routerLinkActive="bg-sidebar-accent text-sidebar-accent-foreground"
-          class="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-sidebar-ring"
+          routerLinkActive="bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary! hover:text-sidebar-primary-foreground!"
+          ariaCurrentWhenActive="page"
+          class="flex items-center gap-3 rounded-md px-2 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-sidebar-ring pointer-coarse:min-h-11"
           (click)="navigate.emit()"
         >
           <ng-icon [name]="item.icon" class="text-base" />
