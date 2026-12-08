@@ -8,6 +8,7 @@ import { classes } from '@spartan-ng/helm/utils';
 })
 export class HlmDialogHeader {
   constructor() {
-    classes(() => 'gap-2 flex flex-col');
+    // Reserve room for the absolutely positioned close button so titles never run under it.
+    classes(() => 'gap-2 flex flex-col pe-10');
   }
 }

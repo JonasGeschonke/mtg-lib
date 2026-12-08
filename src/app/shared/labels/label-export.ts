@@ -83,14 +83,15 @@ import { AppConfigService } from '../../core/runtime-config/app-config.service';
           <ul class="max-h-44 overflow-y-auto rounded-md border border-border text-sm">
             @for (target of targets(); track target.id) {
               <li class="border-b border-border last:border-b-0">
-                <label class="flex cursor-pointer items-center gap-2 px-3 py-2">
+                <label class="flex min-w-0 cursor-pointer items-center gap-2 px-3 py-2">
                   <input
+                    class="shrink-0"
                     type="checkbox"
                     [checked]="isSelected(target.id)"
                     (change)="toggle(target.id)"
                   />
-                  <span class="font-medium">{{ target.name }}</span>
-                  <span class="ms-auto font-mono text-xs text-muted-foreground">
+                  <span class="min-w-0 flex-1 truncate font-medium">{{ target.name }}</span>
+                  <span class="shrink-0 font-mono text-xs text-muted-foreground">
                     {{ shortIdFor(target.id) }}
                   </span>
                 </label>
@@ -102,7 +103,7 @@ import { AppConfigService } from '../../core/runtime-config/app-config.service';
 
       @if (selectedLabels().length === 0) {
         <p class="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
-          Select at least one Location or Deck to generate a label.
+          {{ selectionMessage() }}
         </p>
       } @else {
         <div class="max-h-80 overflow-auto rounded-md border border-border bg-white p-3">
@@ -164,6 +165,16 @@ export class LabelExportPanel {
     return this.targets()
       .filter((target) => !deselected.has(target.id))
       .map((target) => buildLocationLabel(target, baseUrl));
+  });
+
+  readonly selectionMessage = computed(() => {
+    if (this.baseUrl() === null) {
+      return 'A public base URL is required before QR Labels can be generated.';
+    }
+    if (this.targets().length === 0) {
+      return 'There are no Locations or Decks to label yet.';
+    }
+    return 'Select at least one Location or Deck to generate a label.';
   });
 
   readonly previewUrl = computed(() => {
