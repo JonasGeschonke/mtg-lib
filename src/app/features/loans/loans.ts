@@ -94,9 +94,15 @@ export class Loans {
   private readonly _formBuilder = inject(NonNullableFormBuilder);
   private readonly _createDialog = viewChild.required<HlmDialog>('createDialog');
 
+  /** How many Card badges a list row shows before folding the rest into "+N more". */
+  readonly rowItemLimit = 3;
+  /** How many Card Copies the create dialog lists before offering "Show all". */
+  readonly copyLimit = 8;
+
   readonly filters = signal<LoanFilters>(defaultLoanFilters());
   readonly loans = signal<LoanSummary[]>([]);
   readonly total = signal(0);
+  readonly truncated = signal(false);
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
 
@@ -104,12 +110,23 @@ export class Loans {
   readonly loanableCopies = signal<LoanableCopy[]>([]);
   readonly locations = signal<LocationNode[]>([]);
   readonly optionsLoading = signal(false);
+  readonly optionsError = signal<string | null>(null);
   readonly submitting = signal(false);
   readonly formError = signal<string | null>(null);
   readonly copyQuery = signal('');
+  readonly showAllCopies = signal(false);
   readonly selectedCopyIds = signal<string[]>([]);
 
   readonly currentUserId = computed(() => this._auth.user()?.id ?? null);
+  readonly hasActiveFilters = computed(() => {
+    const filters = this.filters();
+    const defaults = defaultLoanFilters();
+    return (
+      filters.state !== defaults.state ||
+      filters.role !== defaults.role ||
+      filters.q.trim().length > 0
+    );
+  });
   readonly borrowerOptions = computed(() =>
     this.people().filter((person) => person.id !== this.currentUserId()),
   );
@@ -123,6 +140,9 @@ export class Loans {
         (copy.printing?.setCode ?? '').toLowerCase().includes(query),
     );
   });
+  readonly visibleCopies = computed(() =>
+    this.showAllCopies() ? this.filteredCopies() : this.filteredCopies().slice(0, this.copyLimit),
+  );
   readonly selectedCount = computed(() => this.selectedCopyIds().length);
 
   readonly form = this._formBuilder.group({
@@ -146,6 +166,7 @@ export class Loans {
       const result = await this._loans.listLoans(this.filters());
       this.loans.set(result.items);
       this.total.set(result.total);
+      this.truncated.set(result.truncated);
     } catch (error) {
       this.errorMessage.set(error instanceof Error ? error.message : 'Loans failed to load.');
     } finally {
@@ -155,6 +176,7 @@ export class Loans {
 
   async loadOptions(): Promise<void> {
     this.optionsLoading.set(true);
+    this.optionsError.set(null);
 
     try {
       const [people, copies, locations] = await Promise.all([
@@ -165,8 +187,10 @@ export class Loans {
       this.people.set(people);
       this.loanableCopies.set(copies);
       this.locations.set(locations);
-    } catch {
-      // The list still works; the create dialog reports missing options when it opens.
+    } catch (error) {
+      this.optionsError.set(
+        error instanceof Error ? error.message : 'The Loan options failed to load.',
+      );
     } finally {
       this.optionsLoading.set(false);
     }
@@ -203,10 +227,11 @@ export class Loans {
   async openCreate(): Promise<void> {
     this.form.reset({ borrowerId: '', destinationId: '', note: '' });
     this.copyQuery.set('');
+    this.showAllCopies.set(false);
     this.selectedCopyIds.set([]);
     this.formError.set(null);
 
-    if (this.loanableCopies().length === 0) {
+    if (this.loanableCopies().length === 0 || this.optionsError() !== null) {
       await this.loadOptions();
     }
 
@@ -219,6 +244,11 @@ export class Loans {
 
   setCopyQuery(event: Event): void {
     this.copyQuery.set(inputValue(event));
+    this.showAllCopies.set(false);
+  }
+
+  revealAllCopies(): void {
+    this.showAllCopies.set(true);
   }
 
   toggleCopy(copyId: string): void {
