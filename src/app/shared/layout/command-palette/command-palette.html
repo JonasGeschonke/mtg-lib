@@ -1,5 +1,9 @@
 <hlm-dialog #palette="hlmDialog" (stateChanged)="onDialogState($event)">
-  <hlm-dialog-content *hlmDialogPortal="let ctx" class="gap-0 overflow-hidden p-0 sm:max-w-xl">
+  <hlm-dialog-content
+    *hlmDialogPortal="let ctx"
+    class="gap-0 overflow-hidden p-0 sm:max-w-xl"
+    [showCloseButton]="false"
+  >
     <h2 hlmDialogTitle class="sr-only">Search and navigate</h2>
     <p hlmDialogDescription class="sr-only">
       Search Cards, Card Copies, Decks, and Locations, or jump to a page.
@@ -12,7 +16,7 @@
         type="text"
         role="combobox"
         aria-autocomplete="list"
-        aria-expanded="true"
+        [attr.aria-expanded]="hasVisibleEntries()"
         aria-controls="palette-listbox"
         [attr.aria-activedescendant]="activeEntryId()"
         class="h-12 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"

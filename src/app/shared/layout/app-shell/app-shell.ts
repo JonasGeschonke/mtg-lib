@@ -74,7 +74,8 @@ export class AppShell {
   );
   readonly themeToggleIcon = computed(() => (this.theme.isDark() ? 'lucideSun' : 'lucideMoon'));
 
-  readonly userEmail = computed(() => this._auth.user()?.email ?? 'Signed in');
+  readonly userEmail = computed(() => this._auth.user()?.email ?? null);
+  readonly accountLabel = computed(() => this.userEmail() ?? 'Signed in');
   readonly config = this._configService.config;
 
   private readonly _configDialog = viewChild.required<HlmDialog>('configDialog');

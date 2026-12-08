@@ -18,7 +18,9 @@
     </div>
     <div class="border-t border-sidebar-border p-3">
       <p class="px-3 text-xs font-medium text-sidebar-foreground/60">Signed in</p>
-      <p class="truncate px-3 text-sm" [title]="userEmail()">{{ userEmail() }}</p>
+      @if (userEmail(); as email) {
+        <p class="truncate px-3 text-sm" [title]="email">{{ email }}</p>
+      }
     </div>
   </aside>
 
@@ -32,13 +34,13 @@
           hlmBtn
           variant="ghost"
           size="icon"
-          class="lg:hidden"
+          class="lg:hidden pointer-coarse:size-11"
           aria-label="Open navigation"
         >
           <ng-icon name="lucideMenu" />
         </button>
 
-        <hlm-sheet-content *hlmSheetPortal="let ctx" class="w-72 p-0">
+        <hlm-sheet-content *hlmSheetPortal="let ctx" class="w-72! gap-0 p-0">
           <hlm-sheet-header class="border-b p-5">
             <h2 hlmSheetTitle>MTG Library</h2>
             <p hlmSheetDescription>Track Card Copies and build Decks.</p>
@@ -52,7 +54,7 @@
       <p class="text-sm font-medium lg:hidden">MTG Library</p>
       <div class="ms-auto flex items-center gap-2">
         <span class="hidden max-w-64 truncate text-xs text-muted-foreground sm:block">
-          {{ userEmail() }}
+          {{ accountLabel() }}
         </span>
 
         <button
@@ -60,7 +62,7 @@
           variant="outline"
           size="sm"
           type="button"
-          class="hidden gap-2 sm:flex"
+          class="hidden gap-2 sm:flex pointer-coarse:min-h-11"
           (click)="openPalette()"
         >
           <ng-icon name="lucideSearch" />
@@ -68,7 +70,7 @@
           <kbd
             class="rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
           >
-            ⌘K
+            ⌘K / Ctrl K
           </kbd>
         </button>
         <button
@@ -76,7 +78,7 @@
           variant="ghost"
           size="icon"
           type="button"
-          class="sm:hidden"
+          class="sm:hidden pointer-coarse:size-11"
           aria-label="Search and navigate"
           (click)="openPalette()"
         >
@@ -88,6 +90,7 @@
           variant="ghost"
           size="icon"
           type="button"
+          class="pointer-coarse:size-11"
           [attr.aria-label]="themeToggleLabel()"
           [title]="themeToggleLabel()"
           (click)="theme.toggle()"
@@ -100,6 +103,7 @@
           variant="ghost"
           size="icon"
           type="button"
+          class="pointer-coarse:size-11"
           [hlmDropdownMenuTrigger]="accountMenu"
           aria-label="Account menu"
         >
@@ -109,7 +113,7 @@
 
         <ng-template #accountMenu>
           <div hlmDropdownMenu class="w-60">
-            <div hlmDropdownMenuLabel class="truncate">{{ userEmail() }}</div>
+            <div hlmDropdownMenuLabel class="truncate">{{ accountLabel() }}</div>
             <div hlmDropdownMenuSeparator></div>
             <button hlmDropdownMenuItem type="button" (click)="openConfigDialog()">
               <ng-icon name="lucideSettings" />
@@ -160,7 +164,7 @@
         </div>
       </div>
 
-      <hlm-dialog-footer>
+      <hlm-dialog-footer class="flex-col sm:flex-row sm:justify-end">
         <button hlmBtn variant="outline" hlmDialogClose>Close</button>
         <button hlmBtn type="button" (click)="copyConfigSummary()">
           <ng-icon name="lucideCopy" />

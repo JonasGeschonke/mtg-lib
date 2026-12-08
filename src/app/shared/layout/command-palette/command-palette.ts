@@ -98,8 +98,8 @@ export class CommandPalette {
   private readonly _hitsQuery = signal('');
   private readonly _decks = signal<DeckSummary[]>([]);
   private readonly _locations = signal<LocationNode[]>([]);
-  private _sourcesLoaded = false;
   private _requestId = 0;
+  private _sourcesRequestId = 0;
 
   readonly sections = computed<PaletteSection[]>(() => {
     const query = this.query().trim().toLowerCase();
@@ -196,9 +196,12 @@ export class CommandPalette {
 
   readonly entries = computed(() => this.sections().flatMap((section) => section.entries));
 
-  readonly activeEntry = computed<PaletteEntry | null>(
-    () => this.entries()[this.activeIndex()] ?? this.entries()[0] ?? null,
-  );
+  readonly hasVisibleEntries = computed(() => !this.loading() && this.entries().length > 0);
+
+  readonly activeEntry = computed<PaletteEntry | null>(() => {
+    if (!this.hasVisibleEntries()) return null;
+    return this.entries()[this.activeIndex()] ?? this.entries()[0] ?? null;
+  });
 
   readonly activeEntryId = computed(() => {
     const entry = this.activeEntry();
@@ -218,6 +221,13 @@ export class CommandPalette {
   }
 
   open(initialQuery = ''): void {
+    // The global ⌘K/Ctrl+K shortcut also fires while the palette is open. Reopening
+    // would reset the query, so only focus the input in that case.
+    if (this._dialog().stateComputed() === 'open') {
+      this.focusInput(false);
+      return;
+    }
+
     this.query.set(initialQuery);
     this.activeIndex.set(0);
     this._dialog().open();
@@ -232,11 +242,7 @@ export class CommandPalette {
     if (state !== 'open') return;
 
     // The dialog focuses its first tabbable, but the palette input should always win.
-    setTimeout(() => {
-      const input = this._input()?.nativeElement;
-      input?.focus();
-      input?.select();
-    });
+    setTimeout(() => this.focusInput(true));
   }
 
   onInput(event: Event): void {
@@ -268,7 +274,9 @@ export class CommandPalette {
         break;
       case 'Enter':
         event.preventDefault();
-        this.selectActive();
+        if (this.hasVisibleEntries()) {
+          this.selectActive();
+        }
         break;
       case 'Escape':
         event.preventDefault();
@@ -306,6 +314,14 @@ export class CommandPalette {
     });
   }
 
+  private focusInput(select: boolean): void {
+    const input = this._input()?.nativeElement;
+    input?.focus();
+    if (select) {
+      input?.select();
+    }
+  }
+
   private async refreshHits(query: string): Promise<void> {
     const trimmed = query.trim();
     const requestId = ++this._requestId;
@@ -335,19 +351,23 @@ export class CommandPalette {
   }
 
   private async loadSources(): Promise<void> {
-    if (this._sourcesLoaded) return;
-    this._sourcesLoaded = true;
+    const requestId = ++this._sourcesRequestId;
 
-    await Promise.all([
-      this._deckService
-        .listDecks()
-        .then((decks) => this._decks.set(decks))
-        .catch(() => this._decks.set([])),
-      this._locationService
-        .listLocations()
-        .then((locations) => this._locations.set(locations))
-        .catch(() => this._locations.set([])),
+    const [decks, locations] = await Promise.allSettled([
+      this._deckService.listDecks(),
+      this._locationService.listLocations(),
     ]);
+
+    if (requestId !== this._sourcesRequestId) return;
+
+    // Keep whatever was loaded before when a later refresh fails, and retry on
+    // the next open instead of leaving the sections permanently empty.
+    if (decks.status === 'fulfilled') {
+      this._decks.set(decks.value);
+    }
+    if (locations.status === 'fulfilled') {
+      this._locations.set(locations.value);
+    }
   }
 }
 
