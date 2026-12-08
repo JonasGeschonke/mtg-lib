@@ -51,9 +51,14 @@ function makeCopy(overrides: Partial<CollectionCopy> = {}): CollectionCopy {
   };
 }
 
-async function render(result: CollectionResult) {
+type ResultInput = Omit<CollectionResult, 'page' | 'pageSize'> &
+  Partial<Pick<CollectionResult, 'page' | 'pageSize'>>;
+
+async function render(result: ResultInput, listCopies?: ReturnType<typeof vi.fn>) {
+  const { page = 1, pageSize = 500, ...rest } = result;
+  const fullResult: CollectionResult = { ...rest, page, pageSize };
   const collection = {
-    listCopies: vi.fn().mockResolvedValue(result),
+    listCopies: listCopies ?? vi.fn().mockResolvedValue(fullResult),
     listLocations: vi.fn().mockResolvedValue([]),
   };
 
@@ -90,8 +95,32 @@ function clickButton(fixture: Awaited<ReturnType<typeof render>>, label: string)
   fixture.detectChanges();
 }
 
+async function clickAndSettle(
+  fixture: Awaited<ReturnType<typeof render>>,
+  label: string,
+): Promise<void> {
+  clickButton(fixture, label);
+  await fixture.whenStable();
+  fixture.detectChanges();
+}
+
 async function showTable(fixture: Awaited<ReturnType<typeof render>>) {
-  clickButton(fixture, 'Table');
+  await clickAndSettle(fixture, 'Table');
+}
+
+function pager(fixture: Awaited<ReturnType<typeof render>>): {
+  text: string;
+  previous: HTMLButtonElement;
+  next: HTMLButtonElement;
+} | null {
+  const pagination = fixture.nativeElement.querySelector('app-pagination') as HTMLElement | null;
+  if (pagination === null) return null;
+  const buttons = pagination.querySelectorAll('button');
+  return {
+    text: (pagination.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    previous: buttons[0] as HTMLButtonElement,
+    next: buttons[1] as HTMLButtonElement,
+  };
 }
 
 function tableRowNames(fixture: Awaited<ReturnType<typeof render>>): string[] {
@@ -123,6 +152,7 @@ describe('Collection', () => {
 
     expect(text(fixture)).toContain('Showing the first 2 of 640 Card Copies, spanning 1 Card');
     expect(text(fixture)).not.toContain('2 Cards');
+    expect(pager(fixture)).toBeNull();
   });
 
   it('exposes the full group header text on hover', async () => {
@@ -261,4 +291,174 @@ describe('Collection', () => {
       vi.useRealTimers();
     }
   });
+
+  it('pages the table server-side and disables the ends of the range', async () => {
+    const listCopies = pagedListCopies();
+    const fixture = await render({ items: [makeCopy()], total: 60, truncated: true }, listCopies);
+
+    await showTable(fixture);
+
+    expect(listCopies).toHaveBeenLastCalledWith(expect.anything(), 1, 25);
+    expect(pager(fixture)?.text).toContain('Page 1 of 3');
+    expect(pager(fixture)?.previous.disabled).toBe(true);
+    expect(pager(fixture)?.next.disabled).toBe(false);
+
+    await clickAndSettle(fixture, 'Next');
+
+    expect(listCopies).toHaveBeenLastCalledWith(expect.anything(), 2, 25);
+    expect(tableRowNames(fixture)).toEqual(['Page 2 Card']);
+    expect(pager(fixture)?.text).toContain('Page 2 of 3');
+    expect(pager(fixture)?.previous.disabled).toBe(false);
+    expect(pager(fixture)?.next.disabled).toBe(false);
+
+    await clickAndSettle(fixture, 'Next');
+
+    expect(listCopies).toHaveBeenLastCalledWith(expect.anything(), 3, 25);
+    expect(pager(fixture)?.text).toContain('Page 3 of 3');
+    expect(pager(fixture)?.next.disabled).toBe(true);
+
+    await clickAndSettle(fixture, 'Previous');
+
+    expect(listCopies).toHaveBeenLastCalledWith(expect.anything(), 2, 25);
+    expect(pager(fixture)?.text).toContain('Page 2 of 3');
+  });
+
+  it('returns to page 1 when a filter changes', async () => {
+    const listCopies = pagedListCopies();
+    const fixture = await render({ items: [makeCopy()], total: 60, truncated: true }, listCopies);
+    await showTable(fixture);
+    await clickAndSettle(fixture, 'Next');
+    expect(pager(fixture)?.text).toContain('Page 2 of 3');
+
+    const location = fixture.nativeElement.querySelector(
+      '#collection-location',
+    ) as HTMLSelectElement;
+    location.value = '';
+    location.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(listCopies).toHaveBeenLastCalledWith(expect.anything(), 1, 25);
+    expect(pager(fixture)?.text).toContain('Page 1 of 3');
+  });
+
+  it('reports the full matching total while the table shows one page', async () => {
+    const fixture = await render(
+      { items: [makeCopy()], total: 60, truncated: true },
+      pagedListCopies(),
+    );
+
+    await showTable(fixture);
+
+    expect(text(fixture)).toContain('60 Card Copies');
+    expect(text(fixture)).not.toContain('Showing the first');
+  });
+
+  it('disables paging while the next page loads and keeps the current rows', async () => {
+    let resolvePage!: (result: CollectionResult) => void;
+    const base = pagedListCopies();
+    const listCopies = vi
+      .fn()
+      .mockImplementation((filters: unknown, page: number, pageSize: number) =>
+        page === 2
+          ? new Promise<CollectionResult>((resolve) => {
+              resolvePage = resolve;
+            })
+          : base(filters, page, pageSize),
+      );
+    const fixture = await render({ items: [makeCopy()], total: 60, truncated: true }, listCopies);
+    await showTable(fixture);
+
+    pager(fixture)?.next.click();
+    fixture.detectChanges();
+
+    expect(pager(fixture)?.previous.disabled).toBe(true);
+    expect(pager(fixture)?.next.disabled).toBe(true);
+    expect(tableRowNames(fixture)).toEqual(['Page 1 Card']);
+
+    resolvePage({
+      items: [makeCopy({ id: 'copy-2' })],
+      total: 60,
+      page: 2,
+      pageSize: 25,
+      truncated: true,
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(pager(fixture)?.next.disabled).toBe(false);
+    expect(tableRowNames(fixture)).toEqual(['Sol Ring']);
+  });
+
+  it('loads the full unpaged list when switching back from the table', async () => {
+    const listCopies = vi
+      .fn()
+      .mockImplementation((_filters: unknown, page: number, pageSize: number) =>
+        Promise.resolve({
+          items: [makeCopy()],
+          total: 640,
+          page,
+          pageSize,
+          truncated: pageSize < 640,
+        }),
+      );
+    const fixture = await render({ items: [makeCopy()], total: 640, truncated: true }, listCopies);
+    await showTable(fixture);
+    expect(pager(fixture)).not.toBeNull();
+
+    await clickAndSettle(fixture, 'List');
+
+    expect(listCopies).toHaveBeenLastCalledWith(expect.anything(), 1, 500);
+    expect(pager(fixture)).toBeNull();
+    expect(text(fixture)).toContain('Showing the first 1 of 640 Card Copies');
+  });
+
+  it('shows the shared error state when a page fails and retries that page', async () => {
+    const base = pagedListCopies();
+    let failNextPage = true;
+    const listCopies = vi
+      .fn()
+      .mockImplementation((filters: unknown, page: number, pageSize: number) => {
+        if (page === 2 && failNextPage) {
+          failNextPage = false;
+          return Promise.reject(new Error('The page failed to load.'));
+        }
+        return base(filters, page, pageSize);
+      });
+    const fixture = await render({ items: [makeCopy()], total: 60, truncated: true }, listCopies);
+    await showTable(fixture);
+
+    await clickAndSettle(fixture, 'Next');
+
+    expect(text(fixture)).toContain('Collection could not be loaded');
+    expect(text(fixture)).toContain('The page failed to load.');
+    expect(fixture.nativeElement.querySelector('app-pagination')).toBeNull();
+
+    await clickAndSettle(fixture, 'Try again');
+
+    expect(listCopies).toHaveBeenLastCalledWith(expect.anything(), 2, 25);
+    expect(pager(fixture)?.text).toContain('Page 2 of 3');
+    expect(tableRowNames(fixture)).toEqual(['Page 2 Card']);
+  });
 });
+
+function pagedListCopies() {
+  return vi.fn().mockImplementation((_filters: unknown, page: number, pageSize: number) =>
+    Promise.resolve({
+      items: [
+        makeCopy({
+          id: `copy-${page}`,
+          card: {
+            ...makeCopy().card,
+            id: `card-${page}`,
+            name: page === 1 ? 'Page 1 Card' : `Page ${page} Card`,
+          },
+        }),
+      ],
+      total: 60,
+      page,
+      pageSize,
+      truncated: page * pageSize < 60,
+    }),
+  );
+}
