@@ -1,6 +1,11 @@
 import { Injectable, inject } from '@angular/core';
 import { AuthService } from '../auth/auth.service';
-import type { CardCondition, CardFinish, LocationOption } from '../catalog/catalog-search.service';
+import {
+  SEARCH_PAGE_SIZE,
+  type CardCondition,
+  type CardFinish,
+  type LocationOption,
+} from '../catalog/catalog-search.service';
 import { SupabaseService } from '../supabase/supabase.service';
 
 export interface CollectionCard {
@@ -63,6 +68,8 @@ export type CopyDetail = CollectionCopy;
 export interface CollectionResult {
   readonly items: CollectionCopy[];
   readonly total: number;
+  readonly page: number;
+  readonly pageSize: number;
   readonly truncated: boolean;
 }
 
@@ -138,12 +145,25 @@ export function defaultCollectionFilters(): CollectionFilters {
   };
 }
 
+/** The list view loads a single generous page and warns when more Copies match. */
+export const COLLECTION_UNPAGED_PAGE_SIZE = 500;
+
+/** The table pages at the same size as the Search page. */
+export const COLLECTION_TABLE_PAGE_SIZE = SEARCH_PAGE_SIZE;
+
+/** The largest page the listing RPC will return. */
+export const COLLECTION_MAX_PAGE_SIZE = 1000;
+
 /** Converts the Collection filter state into the JSON payload the database function reads. */
 export function toCollectionRpcFilters(
   filters: CollectionFilters,
-  limit = 500,
+  page = 1,
+  pageSize = COLLECTION_UNPAGED_PAGE_SIZE,
 ): Record<string, unknown> {
-  const body: Record<string, unknown> = { limit };
+  const body: Record<string, unknown> = {
+    page: Math.max(1, Math.trunc(page)),
+    pageSize: Math.min(COLLECTION_MAX_PAGE_SIZE, Math.max(1, Math.trunc(pageSize))),
+  };
 
   const query = filters.q.trim();
   if (query.length > 0) body['q'] = query;
@@ -255,19 +275,27 @@ export class CollectionService {
   private readonly _client = inject(SupabaseService).client;
   private readonly _auth = inject(AuthService);
 
-  async listCopies(filters: CollectionFilters): Promise<CollectionResult> {
-    return this.queryCopies(filters, 500);
+  async listCopies(
+    filters: CollectionFilters,
+    page = 1,
+    pageSize = COLLECTION_UNPAGED_PAGE_SIZE,
+  ): Promise<CollectionResult> {
+    return this.queryCopies(filters, page, pageSize);
   }
 
   /** Reads just the number of matching Copies without loading a page of rows. */
   async countCopies(filters: CollectionFilters): Promise<number> {
-    const result = await this.queryCopies(filters, 1);
+    const result = await this.queryCopies(filters, 1, 1);
     return result.total;
   }
 
-  private async queryCopies(filters: CollectionFilters, limit: number): Promise<CollectionResult> {
+  private async queryCopies(
+    filters: CollectionFilters,
+    page: number,
+    pageSize: number,
+  ): Promise<CollectionResult> {
     const { data, error } = await this._client.rpc('list_collection_copies', {
-      filters: toCollectionRpcFilters(filters, limit),
+      filters: toCollectionRpcFilters(filters, page, pageSize),
     });
 
     if (error !== null) {

@@ -138,6 +138,9 @@ export interface LocationOption {
   readonly parentId: string | null;
 }
 
+/** Shared catalog page size; the Collection table follows the same convention. */
+export const SEARCH_PAGE_SIZE = 25;
+
 export function defaultSearchFilters(): CatalogSearchFilters {
   return {
     scope: 'catalog',
@@ -165,7 +168,7 @@ export function defaultSearchFilters(): CatalogSearchFilters {
     sort: 'name',
     direction: 'asc',
     page: 1,
-    pageSize: 25,
+    pageSize: SEARCH_PAGE_SIZE,
   };
 }
 
