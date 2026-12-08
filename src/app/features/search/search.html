@@ -108,7 +108,7 @@
               (click)="toggleRarity(rarity.value)"
             >
               {{ rarity.value }}
-              <span class="opacity-70">{{ rarity.count }}</span>
+              <span class="text-inherit font-normal tabular-nums">{{ rarity.count }}</span>
             </button>
           } @empty {
             <p class="text-xs text-muted-foreground">Run a search to see rarities.</p>
@@ -129,7 +129,7 @@
                 (click)="toggleSet(set.value)"
               >
                 {{ set.value }}
-                <span class="opacity-70">{{ set.count }}</span>
+                <span class="text-inherit font-normal tabular-nums">{{ set.count }}</span>
               </button>
             }
           </div>
@@ -148,7 +148,7 @@
                 (click)="toggleKeyword(keyword.value)"
               >
                 {{ keyword.value }}
-                <span class="opacity-70">{{ keyword.count }}</span>
+                <span class="text-inherit font-normal tabular-nums">{{ keyword.count }}</span>
               </button>
             }
           </div>
@@ -159,58 +159,70 @@
       <div class="space-y-2">
         <p class="text-sm font-medium">Power / toughness</p>
         <div class="grid grid-cols-2 gap-2">
-          <input
-            hlmInput
-            aria-label="Minimum power"
-            type="number"
-            step="0.5"
-            placeholder="Power ≥"
-            [value]="filters().powerMin ?? ''"
-            (input)="setPowerMin($event)"
-          />
-          <input
-            hlmInput
-            aria-label="Maximum power"
-            type="number"
-            step="0.5"
-            placeholder="Power ≤"
-            [value]="filters().powerMax ?? ''"
-            (input)="setPowerMax($event)"
-          />
-          <input
-            hlmInput
-            aria-label="Minimum toughness"
-            type="number"
-            step="0.5"
-            placeholder="Toughness ≥"
-            [value]="filters().toughnessMin ?? ''"
-            (input)="setToughnessMin($event)"
-          />
-          <input
-            hlmInput
-            aria-label="Maximum toughness"
-            type="number"
-            step="0.5"
-            placeholder="Toughness ≤"
-            [value]="filters().toughnessMax ?? ''"
-            (input)="setToughnessMax($event)"
-          />
-          <input
-            hlmInput
-            aria-label="Exact power text"
-            type="text"
-            placeholder="Power text, *"
-            [value]="filters().powerText"
-            (input)="setPowerText($event)"
-          />
-          <input
-            hlmInput
-            aria-label="Exact toughness text"
-            type="text"
-            placeholder="Toughness text"
-            [value]="filters().toughnessText"
-            (input)="setToughnessText($event)"
-          />
+          <div class="space-y-2">
+            <label hlmLabel for="search-power-min">Power from</label>
+            <input
+              hlmInput
+              id="search-power-min"
+              type="number"
+              step="0.5"
+              [value]="filters().powerMin ?? ''"
+              (input)="setPowerMin($event)"
+            />
+          </div>
+          <div class="space-y-2">
+            <label hlmLabel for="search-power-max">Power to</label>
+            <input
+              hlmInput
+              id="search-power-max"
+              type="number"
+              step="0.5"
+              [value]="filters().powerMax ?? ''"
+              (input)="setPowerMax($event)"
+            />
+          </div>
+          <div class="space-y-2">
+            <label hlmLabel for="search-toughness-min">Toughness from</label>
+            <input
+              hlmInput
+              id="search-toughness-min"
+              type="number"
+              step="0.5"
+              [value]="filters().toughnessMin ?? ''"
+              (input)="setToughnessMin($event)"
+            />
+          </div>
+          <div class="space-y-2">
+            <label hlmLabel for="search-toughness-max">Toughness to</label>
+            <input
+              hlmInput
+              id="search-toughness-max"
+              type="number"
+              step="0.5"
+              [value]="filters().toughnessMax ?? ''"
+              (input)="setToughnessMax($event)"
+            />
+          </div>
+          <div class="space-y-2">
+            <label hlmLabel for="search-power-text">Power text</label>
+            <input
+              hlmInput
+              id="search-power-text"
+              type="text"
+              [value]="filters().powerText"
+              (input)="setPowerText($event)"
+            />
+          </div>
+          <div class="space-y-2">
+            <label hlmLabel for="search-toughness-text">Toughness text</label>
+            <input
+              hlmInput
+              id="search-toughness-text"
+              type="text"
+              [value]="filters().toughnessText"
+              (input)="setToughnessText($event)"
+            />
+          </div>
         </div>
         <p class="text-xs text-muted-foreground">
           Use the text fields for values like <code>*</code> or <code>1+*</code>.
@@ -291,7 +303,7 @@
                     (click)="toggleLanguage(language.value)"
                   >
                     {{ language.value }}
-                    <span class="opacity-70">{{ language.count }}</span>
+                    <span class="text-inherit font-normal tabular-nums">{{ language.count }}</span>
                   </button>
                 }
               </div>
@@ -343,9 +355,10 @@
     </form>
   </app-filter-panel>
 
-  <section class="min-w-0">
+  <section class="min-w-0" aria-labelledby="search-results-heading">
+    <h2 id="search-results-heading" class="sr-only">Search results</h2>
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-      <p class="text-sm text-muted-foreground">
+      <p id="search-result-count" class="text-sm text-muted-foreground">
         @if (result(); as result) {
           {{ result.total }} {{ result.total === 1 ? 'Card' : 'Cards' }} in
           {{ filters().scope === 'collection' ? 'your Collection' : 'the catalog' }}
@@ -354,6 +367,15 @@
         } @else {
           Searching the local catalog…
         }
+      </p>
+      <p
+        id="search-announcement"
+        class="sr-only"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {{ announcement() }}
       </p>
 
       <div class="flex flex-wrap items-center gap-3">
@@ -415,7 +437,7 @@
 
               <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
-                  <h2 class="font-semibold tracking-tight">{{ item.card.name }}</h2>
+                  <h3 class="font-semibold tracking-tight">{{ item.card.name }}</h3>
                   @if (item.card.manaCost) {
                     <span class="text-xs text-muted-foreground">{{ item.card.manaCost }}</span>
                   }
@@ -452,7 +474,26 @@
                 <p class="mt-0.5 text-sm text-muted-foreground">{{ typeLine(item) }}</p>
 
                 @if (oracleText(item); as text) {
-                  <p class="mt-1 line-clamp-2 text-sm">{{ text }}</p>
+                  <p
+                    appClampText
+                    #clamp="appClampText"
+                    [id]="'oracle-' + item.card.id"
+                    class="mt-1 text-sm"
+                  >
+                    {{ text }}
+                  </p>
+                  @if (clamp.overflowing()) {
+                    <button
+                      type="button"
+                      class="mt-1 text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring"
+                      [attr.aria-expanded]="clamp.expanded()"
+                      [attr.aria-controls]="'oracle-' + item.card.id"
+                      (click)="clamp.toggle()"
+                    >
+                      {{ clamp.expanded() ? 'Show less' : 'Read more' }}
+                      <span class="sr-only"> oracle text for {{ item.card.name }}</span>
+                    </button>
+                  }
                 }
 
                 <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">

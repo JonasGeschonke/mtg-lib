@@ -48,6 +48,7 @@ import { PageHeader } from '../../shared/ui/page-header/page-header';
 import { AppSelect } from '../../shared/ui/select/app-select';
 import { debouncedFilter } from '../../shared/util/filter-apply';
 import { AddCopyDialog } from '../collection/add-copy-dialog/add-copy-dialog';
+import { ClampText } from './clamp-text';
 
 const EMPTY_FACETS: CatalogFacets = {
   sets: [],
@@ -103,6 +104,7 @@ type ArrayFilterKey =
     PageHeader,
     AppSelect,
     AddCopyDialog,
+    ClampText,
   ],
   providers: [
     provideIcons({
@@ -128,6 +130,7 @@ export class Search {
   readonly preparedCards = this._service.preparedCards;
   readonly errorMessage = signal<string | null>(null);
   readonly locations = signal<LocationOption[]>([]);
+  readonly announcement = signal('');
 
   readonly facets = computed(() => this.result()?.facets ?? EMPTY_FACETS);
   readonly totalPages = computed(() => {
@@ -223,6 +226,7 @@ export class Search {
     const requestId = ++this._requestId;
     this.loading.set(true);
     this.errorMessage.set(null);
+    this.announcement.set('');
 
     try {
       const result = await this._service.search(this.filters());
@@ -230,6 +234,7 @@ export class Search {
         return;
       }
       this.result.set(result);
+      this.announcement.set(describeResult(result));
     } catch (error) {
       if (requestId !== this._requestId) {
         return;
@@ -346,11 +351,7 @@ export class Search {
   }
 
   setSort(event: Event): void {
-    const value = selectValue(event) as SearchSort;
-    this.patch({
-      sort: value,
-      direction: defaultDirection(value),
-    });
+    this.patch({ sort: selectValue(event) as SearchSort });
     void this.search();
   }
 
@@ -481,11 +482,12 @@ function numberValue(event: Event): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-function defaultDirection(sort: SearchSort): SortDirection {
-  return sort === 'rarity' || sort === 'release_date' ? 'desc' : 'asc';
-}
-
 function scrollToTop(): void {
   if (typeof window === 'undefined') return;
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function describeResult(result: CatalogSearchResult): string {
+  const cards = `${result.total} ${result.total === 1 ? 'Card' : 'Cards'}`;
+  return `Search complete. ${cards} found on page ${result.page}.`;
 }
