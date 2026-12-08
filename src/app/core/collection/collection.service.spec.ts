@@ -62,8 +62,26 @@ function configure(client: unknown, userId = 'user-1'): CollectionService {
 }
 
 describe('toCollectionRpcFilters', () => {
-  it('sends only the limit when no filter is set', () => {
-    expect(toCollectionRpcFilters(defaultCollectionFilters())).toEqual({ limit: 500 });
+  it('sends page 1 at the unpaged size when no filter is set', () => {
+    expect(toCollectionRpcFilters(defaultCollectionFilters())).toEqual({ page: 1, pageSize: 500 });
+  });
+
+  it('sends the requested page and page size', () => {
+    expect(toCollectionRpcFilters(defaultCollectionFilters(), 3, 25)).toEqual({
+      page: 3,
+      pageSize: 25,
+    });
+  });
+
+  it('clamps page and page size to the range the RPC accepts', () => {
+    expect(toCollectionRpcFilters(defaultCollectionFilters(), 0, 0)).toEqual({
+      page: 1,
+      pageSize: 1,
+    });
+    expect(toCollectionRpcFilters(defaultCollectionFilters(), 2.9, 5000)).toEqual({
+      page: 2,
+      pageSize: 1000,
+    });
   });
 
   it('trims text and omits empty selections', () => {
@@ -88,7 +106,8 @@ describe('toCollectionRpcFilters', () => {
 
   it('asks for archived copies explicitly', () => {
     expect(toCollectionRpcFilters({ ...defaultCollectionFilters(), archived: true })).toEqual({
-      limit: 500,
+      page: 1,
+      pageSize: 500,
       archived: true,
     });
   });
@@ -155,8 +174,8 @@ describe('groupCollectionCopies', () => {
 });
 
 describe('CollectionService', () => {
-  it('calls list_collection_copies with the mapped filters', async () => {
-    const result = { items: [], total: 0, truncated: false };
+  it('calls list_collection_copies with the mapped filters and first page', async () => {
+    const result = { items: [], total: 0, page: 1, pageSize: 500, truncated: false };
     const rpc = vi.fn().mockResolvedValue({ data: result, error: null });
     const service = configure({ rpc });
 
@@ -164,19 +183,32 @@ describe('CollectionService', () => {
       result,
     );
     expect(rpc).toHaveBeenCalledWith('list_collection_copies', {
-      filters: { limit: 500, q: 'ring' },
+      filters: { page: 1, pageSize: 500, q: 'ring' },
+    });
+  });
+
+  it('requests a specific page and page size for the table', async () => {
+    const result = { items: [], total: 60, page: 3, pageSize: 25, truncated: false };
+    const rpc = vi.fn().mockResolvedValue({ data: result, error: null });
+    const service = configure({ rpc });
+
+    await service.listCopies(defaultCollectionFilters(), 3, 25);
+
+    expect(rpc).toHaveBeenCalledWith('list_collection_copies', {
+      filters: { page: 3, pageSize: 25 },
     });
   });
 
   it('can read only the total without loading a full page of Copies', async () => {
-    const rpc = vi
-      .fn()
-      .mockResolvedValue({ data: { items: [], total: 42, truncated: true }, error: null });
+    const rpc = vi.fn().mockResolvedValue({
+      data: { items: [], total: 42, page: 1, pageSize: 1, truncated: true },
+      error: null,
+    });
     const service = configure({ rpc });
 
     await expect(service.countCopies(defaultCollectionFilters())).resolves.toBe(42);
     expect(rpc).toHaveBeenCalledWith('list_collection_copies', {
-      filters: { limit: 1 },
+      filters: { page: 1, pageSize: 1 },
     });
   });
 

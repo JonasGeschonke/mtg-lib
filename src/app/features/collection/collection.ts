@@ -26,6 +26,8 @@ import {
   CollectionResult,
   CollectionService,
   CollectionGroup,
+  COLLECTION_TABLE_PAGE_SIZE,
+  COLLECTION_UNPAGED_PAGE_SIZE,
   defaultCollectionFilters,
   groupCollectionCopies,
   printingImage,
@@ -39,6 +41,7 @@ import { InlineBusy } from '../../shared/ui/inline-busy/inline-busy';
 import { LoadingState } from '../../shared/ui/loading-state/loading-state';
 import { LocationPathPipe } from '../../shared/ui/location-path/location-path.pipe';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
+import { Pagination } from '../../shared/ui/pagination/pagination';
 import { AppSelect } from '../../shared/ui/select/app-select';
 import { debouncedFilter } from '../../shared/util/filter-apply';
 
@@ -76,6 +79,7 @@ const PREVIEW_DELAY = 750;
     LoadingState,
     LocationPathPipe,
     PageHeader,
+    Pagination,
     AppSelect,
   ],
   providers: [
@@ -94,6 +98,7 @@ export class Collection {
   readonly sortColumn = signal<CopySortColumn>('name');
   readonly sortDirection = signal<SortDirection>('asc');
   readonly result = signal<CollectionResult | null>(null);
+  readonly page = signal(1);
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
   readonly locations = signal<LocationOption[]>([]);
@@ -102,6 +107,11 @@ export class Collection {
   readonly conditions = CONDITIONS;
   readonly groupByOptions = GROUP_BY;
   readonly previewDelay = PREVIEW_DELAY;
+
+  readonly totalPages = computed(() => {
+    const result = this.result();
+    return result === null ? 1 : Math.max(1, Math.ceil(result.total / result.pageSize));
+  });
 
   readonly groups = computed<CollectionGroup[]>(() =>
     groupCollectionCopies(this.result()?.items ?? [], this.groupBy()),
@@ -149,7 +159,7 @@ export class Collection {
     return count + filters.finishes.length + filters.conditions.length;
   });
 
-  private readonly _applyFilters = debouncedFilter(() => void this.search());
+  private readonly _applyFilters = debouncedFilter(() => void this.search(1));
 
   private _requestId = 0;
 
@@ -160,7 +170,7 @@ export class Collection {
     this._route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       const query = params.get('q') ?? '';
       this.filters.update((filters) => ({ ...filters, q: query }));
-      void this.search();
+      void this.search(1);
     });
   }
 
@@ -173,13 +183,19 @@ export class Collection {
     }
   }
 
-  async search(): Promise<void> {
+  async search(page?: number): Promise<void> {
+    const paged = this.view() === 'table';
+    const pageSize = paged ? COLLECTION_TABLE_PAGE_SIZE : COLLECTION_UNPAGED_PAGE_SIZE;
+    const requestedPage = paged ? Math.max(1, page ?? this.page()) : 1;
+
+    this.page.set(requestedPage);
+
     const requestId = ++this._requestId;
     this.loading.set(true);
     this.errorMessage.set(null);
 
     try {
-      const result = await this._collection.listCopies(this.filters());
+      const result = await this._collection.listCopies(this.filters(), requestedPage, pageSize);
       if (requestId !== this._requestId) return;
       this.result.set(result);
     } catch (error) {
@@ -196,7 +212,7 @@ export class Collection {
 
   onSubmit(event: Event): void {
     event.preventDefault();
-    void this.search();
+    void this.search(1);
   }
 
   setQuery(event: Event): void {
@@ -213,18 +229,18 @@ export class Collection {
   setLocation(event: Event): void {
     const value = selectValue(event);
     this.patch({ locations: value === '' ? [] : [value] });
-    void this.search();
+    void this.search(1);
   }
 
   setProxy(event: Event): void {
     const value = selectValue(event);
     this.patch({ proxy: value === 'proxy' ? true : value === 'genuine' ? false : null });
-    void this.search();
+    void this.search(1);
   }
 
   setArchived(event: Event): void {
     this.patch({ archived: selectValue(event) === 'archived' });
-    void this.search();
+    void this.search(1);
   }
 
   toggleFinish(finish: CardFinish): void {
@@ -240,7 +256,10 @@ export class Collection {
   }
 
   setView(view: CollectionView): void {
+    if (this.view() === view) return;
     this.view.set(view);
+    this.page.set(1);
+    void this.search();
   }
 
   sortBy(column: CopySortColumn): void {
@@ -265,7 +284,7 @@ export class Collection {
 
   reset(): void {
     this.filters.set(defaultCollectionFilters());
-    void this.search();
+    void this.search(1);
   }
 
   isSelected(key: 'finishes' | 'conditions', value: string): boolean {
@@ -344,7 +363,7 @@ export class Collection {
       : [...current, value];
 
     this.filters.update((filters) => ({ ...filters, [key]: next }) as CollectionFilters);
-    void this.search();
+    void this.search(1);
   }
 }
 
