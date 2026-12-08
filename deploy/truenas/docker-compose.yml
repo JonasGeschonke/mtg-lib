@@ -1,0 +1,312 @@
+# Bundled mtg-lib stack for a home server (TrueNAS SCALE or any Docker Compose v2 host).
+#
+#   app        static Angular build, runtime config from the environment
+#   gateway    nginx reverse proxy for the Supabase API
+#   db         Supabase Postgres
+#   auth       GoTrue
+#   rest       PostgREST
+#   functions  Supabase Edge Runtime (mtg-lib functions mounted from this checkout)
+#   migrate    one-shot SQL migration runner, plus the initial schema for a new database
+#   studio     optional Studio + postgres-meta (profile: studio)
+#   tools      optional Bun container for bootstrap, catalog sync, and the smoke test (profile: tools)
+#
+# Only the services mtg-lib uses are included. Storage, Realtime, Analytics, and Supavisor are
+# deliberately absent: the app does not use them (ADR 0007, ADR 0013).
+#
+# Start with:  docker compose up -d
+# Variables:   see .env.example and docs/truenas.md
+
+name: mtg-lib
+
+x-postgres-env: &postgres-env
+  POSTGRES_HOST: db
+  POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+  POSTGRES_DB: ${POSTGRES_DB:-postgres}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+
+services:
+  app:
+    image: ${APP_IMAGE:-mtg-lib:local}
+    build:
+      context: ${REPO_DIR:-../..}
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - '${BIND_ADDRESS:-0.0.0.0}:${APP_PORT:-8080}:80'
+    environment:
+      # The browser must reach the gateway using this URL. Keep it on the LAN hostname, not
+      # localhost, because QR Labels and every other User's browser use the same address.
+      SUPABASE_URL: http://${PUBLIC_HOST:?set PUBLIC_HOST in .env}:${SUPABASE_PORT:-8000}
+      SUPABASE_ANON_KEY: ${ANON_KEY:?set ANON_KEY in .env}
+      PUBLIC_BASE_URL: http://${PUBLIC_HOST:?set PUBLIC_HOST in .env}:${APP_PORT:-8080}
+    depends_on:
+      gateway:
+        condition: service_started
+
+  gateway:
+    image: nginx:1.29-alpine
+    restart: unless-stopped
+    ports:
+      - '${BIND_ADDRESS:-0.0.0.0}:${SUPABASE_PORT:-8000}:8000'
+    volumes:
+      - ${STACK_DIR:-.}/gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      auth:
+        condition: service_healthy
+      rest:
+        condition: service_started
+      functions:
+        condition: service_started
+      # Do not serve the API until the schema is current.
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8000/']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  db:
+    image: ${POSTGRES_IMAGE:-supabase/postgres:17.6.1.136}
+    restart: unless-stopped
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      # These run only when db-data is empty. Changing the password later needs SQL, not an edit.
+      - ${STACK_DIR:-.}/db/roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-roles.sql:ro
+      - ${STACK_DIR:-.}/db/jwt.sql:/docker-entrypoint-initdb.d/init-scripts/99-jwt.sql:ro
+    environment:
+      POSTGRES_HOST: /var/run/postgresql
+      PGPORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      PGDATABASE: ${POSTGRES_DB:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+      JWT_EXP: ${JWT_EXPIRY:-3600}
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'postgres', '-h', 'localhost']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    command:
+      [
+        'postgres',
+        '-c',
+        'config_file=/etc/postgresql/postgresql.conf',
+        '-c',
+        'log_min_messages=fatal',
+      ]
+
+  auth:
+    image: ${AUTH_IMAGE:-supabase/gotrue:v2.199.0}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *postgres-env
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: http://${PUBLIC_HOST:?set PUBLIC_HOST in .env}:${SUPABASE_PORT:-8000}/auth/v1
+
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@db:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-postgres}
+      # Without an idle pool size, Auth opens a new database connection for every query.
+      GOTRUE_DB_MAX_POOL_SIZE: 10
+      GOTRUE_DB_MAX_IDLE_POOL_SIZE: 10
+
+      GOTRUE_SITE_URL: http://${PUBLIC_HOST:?set PUBLIC_HOST in .env}:${APP_PORT:-8080}
+      GOTRUE_URI_ALLOW_LIST: http://${PUBLIC_HOST:?set PUBLIC_HOST in .env}:${APP_PORT:-8080}
+      GOTRUE_DISABLE_SIGNUP: ${DISABLE_SIGNUP:-true}
+
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_EXP: ${JWT_EXPIRY:-3600}
+      GOTRUE_JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      GOTRUE_JWT_ISSUER: http://${PUBLIC_HOST:?set PUBLIC_HOST in .env}:${SUPABASE_PORT:-8000}/auth/v1
+
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: ${ENABLE_EMAIL_SIGNUP:-true}
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: 'false'
+      GOTRUE_MAILER_AUTOCONFIRM: ${ENABLE_EMAIL_AUTOCONFIRM:-true}
+
+      # mtg-lib never sends mail (ADR 0008). These values are deliberately unusable.
+      GOTRUE_SMTP_ADMIN_EMAIL: admin@mtg-lib.invalid
+      GOTRUE_SMTP_HOST: smtp.invalid
+      GOTRUE_SMTP_PORT: 2500
+      GOTRUE_SMTP_USER: mtg-lib
+      GOTRUE_SMTP_PASS: unused
+      GOTRUE_SMTP_SENDER_NAME: mtg-lib
+      GOTRUE_MAILER_URLPATHS_INVITE: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: /auth/v1/verify
+
+      GOTRUE_EXTERNAL_PHONE_ENABLED: 'false'
+      GOTRUE_SMS_AUTOCONFIRM: 'false'
+    healthcheck:
+      test: ['CMD', 'wget', '--no-verbose', '--tries=1', '--spider', 'http://localhost:9999/health']
+      timeout: 5s
+      interval: 5s
+      retries: 3
+
+  rest:
+    image: ${REST_IMAGE:-postgrest/postgrest:v14.18}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@db:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-postgres}
+      PGRST_DB_SCHEMAS: ${PGRST_DB_SCHEMAS:-public,graphql_public}
+      PGRST_DB_MAX_ROWS: ${PGRST_DB_MAX_ROWS:-1000}
+      PGRST_DB_EXTRA_SEARCH_PATH: ${PGRST_DB_EXTRA_SEARCH_PATH:-public,extensions}
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_ADMIN_SERVER_PORT: 3001
+      PGRST_ADMIN_SERVER_HOST: localhost
+      PGRST_JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      PGRST_APP_SETTINGS_JWT_EXP: ${JWT_EXPIRY:-3600}
+    command: ['postgrest']
+    healthcheck:
+      test: ['CMD', 'postgrest', '--ready']
+      interval: 5s
+      timeout: 5s
+      retries: 3
+
+  functions:
+    image: ${EDGE_RUNTIME_IMAGE:-supabase/edge-runtime:v1.79.2}
+    restart: unless-stopped
+    mem_limit: ${FUNCTIONS_MEMORY_LIMIT:-2g}
+    volumes:
+      # Small router that dispatches /<function-name>/... to the function directory.
+      - ${STACK_DIR:-.}/functions/main:/home/deno/functions/main:ro
+      # The app's Edge Functions and their shared code come straight from this checkout.
+      - ${REPO_DIR:-../..}/supabase/functions/admin-users:/home/deno/functions/admin-users:ro
+      - ${REPO_DIR:-../..}/supabase/functions/scryfall-printing:/home/deno/functions/scryfall-printing:ro
+      - ${REPO_DIR:-../..}/supabase/functions/_shared:/home/deno/functions/_shared:ro
+      - deno-cache:/root/.cache/deno
+    environment:
+      # Internal URL: functions must not hairpin through the LAN address.
+      SUPABASE_URL: http://gateway:8000
+      SUPABASE_PUBLIC_URL: http://${PUBLIC_HOST:?set PUBLIC_HOST in .env}:${SUPABASE_PORT:-8000}
+      SUPABASE_ANON_KEY: ${ANON_KEY:?set ANON_KEY in .env}
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY:?set SERVICE_ROLE_KEY in .env}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      # The nginx gateway does not verify function JWTs. Each mtg-lib function validates the
+      # caller's access token and Administrator role itself, so this can stay false.
+      VERIFY_JWT: ${FUNCTIONS_VERIFY_JWT:-false}
+      SCRYFALL_USER_AGENT: ${SCRYFALL_USER_AGENT:-mtg-lib-self-hosted}
+    command:
+      [
+        'start',
+        '--user-worker-request-idle-timeout',
+        '150000',
+        '--main-service',
+        '/home/deno/functions/main',
+      ]
+    healthcheck:
+      test: ['CMD-SHELL', "timeout 1 bash -c '</dev/tcp/127.0.0.1/9000'"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  migrate:
+    image: postgres:17-alpine
+    restart: 'no'
+    depends_on:
+      # GoTrue creates the auth schema and auth.users before mtg-lib migrations reference them.
+      auth:
+        condition: service_healthy
+    volumes:
+      - ${REPO_DIR:-../..}/supabase/migrations:/migrations:ro
+      - ${STACK_DIR:-.}/migrate.sh:/usr/local/bin/migrate:ro
+    entrypoint: ['/bin/sh', '/usr/local/bin/migrate']
+    environment:
+      PGHOST: db
+      PGPORT: ${POSTGRES_PORT:-5432}
+      PGDATABASE: ${POSTGRES_DB:-postgres}
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+
+  meta:
+    profiles: ['studio']
+    image: ${POSTGRES_META_IMAGE:-supabase/postgres-meta:v0.100.1}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PG_META_PORT: 8080
+      PG_META_DB_HOST: db
+      PG_META_DB_PORT: ${POSTGRES_PORT:-5432}
+      PG_META_DB_NAME: ${POSTGRES_DB:-postgres}
+      PG_META_DB_USER: postgres
+      PG_META_DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      CRYPTO_KEY: ${PG_META_CRYPTO_KEY:?set PG_META_CRYPTO_KEY in .env}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:8080/health').then((r) => {if (r.status !== 200) throw new Error(r.status)})",
+        ]
+      timeout: 5s
+      interval: 5s
+      retries: 3
+
+  studio:
+    profiles: ['studio']
+    image: ${STUDIO_IMAGE:-supabase/studio:2026.11.30-sha-2135b29}
+    restart: unless-stopped
+    ports:
+      - '${BIND_ADDRESS:-0.0.0.0}:${STUDIO_PORT:-8001}:3000'
+    depends_on:
+      meta:
+        condition: service_healthy
+      gateway:
+        condition: service_started
+    environment:
+      HOSTNAME: '0.0.0.0'
+      STUDIO_PG_META_URL: http://meta:8080
+      POSTGRES_HOST: db
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_USER_READ_WRITE: postgres
+      PG_META_CRYPTO_KEY: ${PG_META_CRYPTO_KEY:?set PG_META_CRYPTO_KEY in .env}
+
+      SUPABASE_URL: http://gateway:8000
+      SUPABASE_PUBLIC_URL: http://${PUBLIC_HOST:?set PUBLIC_HOST in .env}:${SUPABASE_PORT:-8000}
+      SUPABASE_ANON_KEY: ${ANON_KEY:?set ANON_KEY in .env}
+      SUPABASE_SERVICE_KEY: ${SERVICE_ROLE_KEY:?set SERVICE_ROLE_KEY in .env}
+      AUTH_JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      DEFAULT_ORGANIZATION_NAME: mtg-lib
+      DEFAULT_PROJECT_NAME: mtg-lib
+      ENABLED_FEATURES_LOGS_ALL: 'false'
+
+  tools:
+    profiles: ['tools']
+    image: ${BUN_IMAGE:-oven/bun:1.3.14}
+    working_dir: /app
+    volumes:
+      - ${REPO_DIR:-../..}:/app
+    environment:
+      # Internal URLs keep the scripts working regardless of LAN DNS or hairpin NAT.
+      SUPABASE_URL: http://gateway:8000
+      SUPABASE_ANON_KEY: ${ANON_KEY:?set ANON_KEY in .env}
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY:?set SERVICE_ROLE_KEY in .env}
+      PUBLIC_BASE_URL: http://${PUBLIC_HOST:?set PUBLIC_HOST in .env}:${APP_PORT:-8080}
+      SMOKE_APP_URL: http://app
+      SCRYFALL_USER_AGENT: ${SCRYFALL_USER_AGENT:-mtg-lib-self-hosted}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      gateway:
+        condition: service_started
+      app:
+        condition: service_started
+
+volumes:
+  db-data:
+  deno-cache:

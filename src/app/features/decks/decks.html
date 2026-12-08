@@ -13,7 +13,7 @@
 </app-page-header>
 
 <hlm-dialog #createDialog="hlmDialog">
-  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" class="sm:max-w-lg max-h-128 overflow-y-scroll">
     <form [formGroup]="form" (ngSubmit)="create()" novalidate>
       <hlm-dialog-header>
         <h2 hlmDialogTitle>New Deck</h2>
@@ -124,7 +124,7 @@
             <textarea
               hlmTextarea
               id="decklist-paste"
-              class="min-h-32 w-full py-2"
+              class="min-h-32 max-h-64 overflow-y-scroll w-full py-2"
               placeholder="1 Atraxa, Praetors' Voice&#10;4 Sol Ring&#10;Sideboard&#10;2 Arcane Signet (MOC) 123"
               [value]="decklistText()"
               [attr.aria-invalid]="decklistEmpty()"

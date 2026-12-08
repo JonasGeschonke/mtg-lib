@@ -41,6 +41,7 @@ CI runs these on every pull request.
 ## Documentation
 
 - `docs/deployment.md` — container image, LAN hostname/base URL, runtime config, and smoke test
+- `docs/truenas.md` — bundled app + self-hosted Supabase Compose stack for TrueNAS and home servers
 - `docs/self-hosted.md` — install, bootstrap, backup, restore, and upgrade on self-hosted Supabase
 - `docs/cloud.md` — Supabase Cloud project, auth settings, functions, sync, backup, and upgrade
 - `docs/development.md` — local setup, runtime configuration, project layout

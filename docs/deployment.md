@@ -65,8 +65,12 @@ TLS later means regenerating and reprinting labels.
 ## Compose file
 
 The root `docker-compose.yml` runs only the app. Supabase runs from the self-hosted reference stack
-or from Cloud, as linked above. Create a `.env` beside the compose file from `.env.example`; `.env`
-is gitignored and never committed.
+or from Cloud, as linked above. For a single Compose project containing the app and a small
+self-hosted Supabase stack on TrueNAS or another home server, use
+[Bundled stack on TrueNAS](truenas.md) instead.
+
+For the app-only file, create a `.env` beside the compose file from `.env.example`; `.env` is
+gitignored and never committed.
 
 ```bash
 cp .env.example .env

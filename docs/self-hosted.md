@@ -5,6 +5,10 @@ on one LAN host. It uses the upstream [self-hosting Docker
 guide](https://supabase.com/docs/guides/self-hosting/docker) for Supabase and adds only the app,
 schema, Edge Functions, and scheduled catalog sync.
 
+If you want one Compose project that starts both the app and a smaller Supabase stack (Postgres,
+Auth, PostgREST, and Edge Functions), use the [bundled stack on TrueNAS](truenas.md). It is
+designed for a home server and does not include Storage, Realtime, Analytics, or Supavisor.
+
 ## What you need
 
 - A Linux host with Docker Engine and Docker Compose v2, 4 GB RAM minimum (8 GB recommended), 40 GB
