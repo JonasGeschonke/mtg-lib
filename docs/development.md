@@ -110,8 +110,8 @@ The tests cover owner-only Card Copy writes, shared Deck access, archive and Mov
 Loan custody changes and returns, Location constraints and the Location tree roll-ups, moves and
 guided deletion, the Collection import pipeline, Deck planning and Commander validation,
 administrator-only settings, catalog sync idempotency, the catalog/Collection search filters and
-facets, manual Card Copy defaults, Finish validation, and the Collection list and copy detail
-functions.
+facets, manual Card Copy defaults, Finish validation, the Collection list's filters and pagination,
+and the copy detail functions.
 
 ## Catalog sync
 
@@ -251,7 +251,10 @@ the RLS policy that lets a User create only their own Card Copies.
 
 The **Collection** page lists the signed-in User's active Card Copies through
 `list_collection_copies(filters jsonb)`, with text, Location subtree, Finish, Condition, language,
-Proxy, and archive filters. Results can be grouped by Card, Printing, or Location in the UI. The
+Proxy, and archive filters. The RPC accepts `page` and `pageSize` (default 500, clamped to
+1..1000) and returns the requested slice plus the full matching total; page 1 at the default size
+matches the old unpaged result, and an invalid or missing page falls back to page 1. Results can
+be grouped by Card, Printing, or Location in the UI. The
 copy detail page reads `card_copy_detail(id)` and shows the Printing, attributes, Owner,
 Custodian, Location, purchase data, and Movement history newest first. Only the Owner sees the edit
 action; changing a Location records a Movement in the same transaction, and every new copy gets an
