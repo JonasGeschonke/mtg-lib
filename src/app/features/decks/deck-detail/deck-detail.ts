@@ -23,6 +23,7 @@ import {
   lucideX,
 } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
+import { HlmAlertImports } from '@spartan-ng/helm/alert';
 import { HlmAlertDialog, HlmAlertDialogImports } from '@spartan-ng/helm/alert-dialog';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -38,6 +39,7 @@ import {
 } from '../../../core/catalog/catalog-search.service';
 import {
   DECK_FORMATS,
+  DeckCommander,
   DeckCopyCandidate,
   DeckDetail,
   DeckFormat,
@@ -65,6 +67,9 @@ import { AppSelect } from '../../../shared/ui/select/app-select';
 
 type AddMode = 'slot' | 'commander';
 type PresenceFilter = 'all' | 'present' | 'missing';
+type RemoveTarget =
+  | { readonly kind: 'slot'; readonly slot: DeckSlot }
+  | { readonly kind: 'commander'; readonly cardId: string; readonly cardName: string };
 
 @Component({
   selector: 'app-deck-detail',
@@ -72,6 +77,7 @@ type PresenceFilter = 'all' | 'present' | 'missing';
     ReactiveFormsModule,
     RouterLink,
     NgIcon,
+    HlmAlertImports,
     HlmAlertDialogImports,
     HlmBadgeImports,
     HlmButtonImports,
@@ -118,6 +124,7 @@ export class DeckDetailPage {
   private readonly _assignDialog = viewChild.required<HlmDialog>('assignDialog');
   private readonly _unassignDialog = viewChild.required<HlmDialog>('unassignDialog');
   private readonly _conflictDialog = viewChild.required<HlmAlertDialog>('conflictDialog');
+  private readonly _removeDialog = viewChild.required<HlmAlertDialog>('removeDialog');
 
   private readonly _deckId = this._route.snapshot.paramMap.get('id') ?? '';
 
@@ -138,8 +145,14 @@ export class DeckDetailPage {
   readonly addSearching = signal(false);
   readonly addSubmitting = signal<string | null>(null);
   readonly addError = signal<string | null>(null);
+  readonly addSearched = signal(false);
+  readonly addSearchedQuery = signal('');
 
   readonly presenceFilter = signal<PresenceFilter>('all');
+
+  readonly removeTarget = signal<RemoveTarget | null>(null);
+  readonly removeSubmitting = signal(false);
+  readonly removeError = signal<string | null>(null);
 
   readonly assignTargetSlotId = signal<string | null>(null);
   readonly assignQuery = signal('');
@@ -148,6 +161,7 @@ export class DeckDetailPage {
   readonly assignLoading = signal(false);
   readonly assignSubmitting = signal(false);
   readonly assignError = signal<string | null>(null);
+  readonly conflictError = signal<string | null>(null);
   readonly assignSelection = signal<Record<string, string>>({});
 
   readonly unassignTarget = signal<DeckSlot | null>(null);
@@ -370,6 +384,8 @@ export class DeckDetailPage {
     this.addQuery.set('');
     this.addResults.set([]);
     this.addError.set(null);
+    this.addSearched.set(false);
+    this.addSearchedQuery.set('');
     this.searchForm.reset({ query: '' });
     this._addDialog().open();
   }
@@ -384,6 +400,8 @@ export class DeckDetailPage {
 
     if (query.length === 0) {
       this.addResults.set([]);
+      this.addSearched.set(false);
+      this.addSearchedQuery.set('');
       return;
     }
 
@@ -396,6 +414,8 @@ export class DeckDetailPage {
         pageSize: 20,
       });
       this.addResults.set(result.items);
+      this.addSearched.set(true);
+      this.addSearchedQuery.set(query);
     } catch (error) {
       this.addError.set(error instanceof Error ? error.message : 'The Card search failed.');
     } finally {
@@ -423,7 +443,6 @@ export class DeckDetailPage {
       }
 
       toast.success(`${item.card.name} added to ${this.deck()?.name ?? 'the Deck'}.`);
-      this._addDialog().close();
     } catch (error) {
       this.addError.set(error instanceof Error ? error.message : 'The Card was not added.');
     } finally {
@@ -431,28 +450,53 @@ export class DeckDetailPage {
     }
   }
 
-  async removeSlot(slot: DeckSlot): Promise<void> {
+  requestRemoveSlot(slot: DeckSlot): void {
     if (this.isArchived()) return;
 
-    try {
-      this.deck.set(await this._decks.removeSlot(slot.id));
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'The Deck Slot was not removed.');
-    }
+    this.removeTarget.set({ kind: 'slot', slot });
+    this.removeError.set(null);
+    this._removeDialog().open();
   }
 
-  async removeCommander(cardId: string): Promise<void> {
+  requestRemoveCommander(commander: DeckCommander): void {
     if (this.isArchived()) return;
 
+    this.removeTarget.set({
+      kind: 'commander',
+      cardId: commander.cardId,
+      cardName: commander.cardName,
+    });
+    this.removeError.set(null);
+    this._removeDialog().open();
+  }
+
+  async confirmRemove(): Promise<void> {
+    const target = this.removeTarget();
+    if (target === null || this.removeSubmitting()) return;
+
+    this.removeSubmitting.set(true);
+    this.removeError.set(null);
+
     try {
-      this.deck.set(
-        await this._decks.setCommanders(
-          this._deckId,
-          this.commanderIds().filter((id) => id !== cardId),
-        ),
-      );
+      if (target.kind === 'slot') {
+        this.deck.set(await this._decks.removeSlot(target.slot.id));
+        toast.success(`${target.slot.cardName} removed from the Deck.`);
+      } else {
+        this.deck.set(
+          await this._decks.setCommanders(
+            this._deckId,
+            this.commanderIds().filter((id) => id !== target.cardId),
+          ),
+        );
+        toast.success(`${target.cardName} is no longer a commander.`);
+      }
+      this._removeDialog().close();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'The commander was not changed.');
+      this.removeError.set(
+        error instanceof Error ? error.message : 'The Deck Slot was not removed.',
+      );
+    } finally {
+      this.removeSubmitting.set(false);
     }
   }
 
@@ -523,6 +567,40 @@ export class DeckDetailPage {
     });
   }
 
+  /** Explains why a Slot has no selectable Card Copy instead of blaming the Location by default. */
+  emptyCandidateMessage(slot: DeckSlot): string {
+    const candidates = this.assignCandidates().filter(
+      (candidate) => candidate.cardId === slot.cardId,
+    );
+
+    if (candidates.length === 0) {
+      return 'No Card Copy for this Card is available to assign.';
+    }
+
+    const locationId = this.assignLocationId();
+    const scope = locationId === '' ? null : locationAndDescendantIds(locationId, this.locations());
+    const inLocation = candidates.filter(
+      (candidate) => scope === null || scope.has(candidate.location.id),
+    );
+
+    if (inLocation.length === 0) {
+      return 'No Card Copy for this Card in the selected Location.';
+    }
+
+    const selection = this.assignSelection();
+    const selectedElsewhere = new Set(
+      Object.entries(selection)
+        .filter(([slotId]) => slotId !== slot.id)
+        .map(([, copyId]) => copyId),
+    );
+
+    if (inLocation.every((candidate) => selectedElsewhere.has(candidate.id))) {
+      return 'Every available Card Copy is already selected for another Slot.';
+    }
+
+    return 'No Card Copy matches this filter.';
+  }
+
   selectCopy(slotId: string, copyId: string): void {
     this.assignSelection.update((selection) => {
       const next = { ...selection };
@@ -569,6 +647,7 @@ export class DeckDetailPage {
 
     if (this.assignConflicts().length > 0) {
       this.assignError.set(null);
+      this.conflictError.set(null);
       this._conflictDialog().open();
       return;
     }
@@ -581,6 +660,7 @@ export class DeckDetailPage {
 
     this.assignSubmitting.set(true);
     this.assignError.set(null);
+    this.conflictError.set(null);
 
     try {
       const deck = await this._decks.assignSlots(
@@ -593,9 +673,13 @@ export class DeckDetailPage {
       this._assignDialog().close();
       toast.success('Card Copies assigned.');
     } catch (error) {
-      this.assignError.set(
-        error instanceof Error ? error.message : 'The Card Copies were not assigned.',
-      );
+      const message = error instanceof Error ? error.message : 'The Card Copies were not assigned.';
+
+      if (confirmConflict) {
+        this.conflictError.set(message);
+      } else {
+        this.assignError.set(message);
+      }
     } finally {
       this.assignSubmitting.set(false);
     }
