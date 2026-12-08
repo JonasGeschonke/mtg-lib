@@ -10,7 +10,12 @@ import {
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArchive, lucideArchiveRestore, lucidePencil } from '@ng-icons/lucide';
+import {
+  lucideArchive,
+  lucideArchiveRestore,
+  lucideArrowLeft,
+  lucidePencil,
+} from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmAlertDialog, HlmAlertDialogImports } from '@spartan-ng/helm/alert-dialog';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
@@ -68,7 +73,7 @@ const MOVEMENT_PAGE_SIZE = 10;
     LocationPathPipe,
     AppSelect,
   ],
-  providers: [provideIcons({ lucideArchive, lucideArchiveRestore, lucidePencil })],
+  providers: [provideIcons({ lucideArchive, lucideArchiveRestore, lucideArrowLeft, lucidePencil })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './copy-detail.html',
 })
@@ -86,6 +91,7 @@ export class CopyDetailPage {
   readonly movementTotal = signal(0);
   readonly movementPage = signal(1);
   readonly movementsLoading = signal(false);
+  readonly movementsError = signal<string | null>(null);
   readonly locations = signal<LocationOption[]>([]);
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
@@ -128,6 +134,7 @@ export class CopyDetailPage {
   async load(): Promise<void> {
     this.loading.set(true);
     this.errorMessage.set(null);
+    this.movementsError.set(null);
 
     try {
       const copy = await this._collection.getCopy(this._copyId);
@@ -152,6 +159,7 @@ export class CopyDetailPage {
   async loadMovements(page: number): Promise<void> {
     const safePage = Math.max(1, page);
     this.movementsLoading.set(true);
+    this.movementsError.set(null);
 
     try {
       const result = await this._collection.listMovements(
@@ -163,7 +171,9 @@ export class CopyDetailPage {
       this.movementTotal.set(result.total);
       this.movementPage.set(safePage);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Movement history failed to load.');
+      this.movementsError.set(
+        error instanceof Error ? error.message : 'The Movement history failed to load.',
+      );
     } finally {
       this.movementsLoading.set(false);
     }
@@ -250,7 +260,7 @@ export class CopyDetailPage {
 
       this._editDialog().close();
       toast.success('Card Copy updated.');
-      await this.load();
+      await this.refresh();
     } catch (error) {
       this.formError.set(
         error instanceof Error ? error.message : 'The Card Copy could not be saved.',
@@ -272,7 +282,7 @@ export class CopyDetailPage {
       await this._collection.archiveCopy(copy.id);
       this._archiveDialog().close();
       toast.success('Card Copy archived.');
-      await this.load();
+      await this.refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'The Card Copy could not be archived.');
     } finally {
@@ -291,11 +301,32 @@ export class CopyDetailPage {
     try {
       await this._collection.restoreCopy(copy.id);
       toast.success('Card Copy restored.');
-      await this.load();
+      await this.refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'The Card Copy could not be restored.');
     } finally {
       this.restorePending.set(false);
+    }
+  }
+
+  /**
+   * Reloads the Card Copy in place after a save, archive, or restore. The page keeps its current
+   * data and scroll position instead of falling back to the full-page loading state.
+   */
+  private async refresh(): Promise<void> {
+    try {
+      const copy = await this._collection.getCopy(this._copyId);
+
+      if (copy === null) {
+        this.copy.set(null);
+        this.errorMessage.set('This Card Copy no longer exists.');
+        return;
+      }
+
+      this.copy.set(copy);
+      await this.loadMovements(this.movementPage());
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The Card Copy could not be refreshed.');
     }
   }
 

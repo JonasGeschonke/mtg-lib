@@ -7,7 +7,13 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePlus } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
@@ -92,7 +98,7 @@ export class AddCopyDialog {
 
   readonly form = this._formBuilder.group({
     printingId: [''],
-    quantity: [1, [Validators.required, Validators.min(1), Validators.max(99)]],
+    quantity: [1, [Validators.required, Validators.min(1), Validators.max(99), validWholeNumber]],
     finish: ['nonfoil' as CardFinish],
     condition: ['NM' as CardCondition],
     language: [''],
@@ -155,6 +161,32 @@ export class AddCopyDialog {
       .slice(0, 3);
     input.value = upper;
     this.form.controls.purchaseCurrency.setValue(upper);
+  }
+
+  quantityError(): string {
+    const control = this.form.controls.quantity;
+    if (control.errors?.['required'] || control.value === null) {
+      return 'Enter how many copies to add.';
+    }
+    if (control.errors?.['min']) return 'Add at least one copy.';
+    if (control.errors?.['max']) return 'Add at most 99 copies at a time.';
+    return 'Enter a whole number between 1 and 99.';
+  }
+
+  /** Full detail for the open option list; the closed select shows a compact summary instead. */
+  printingOptionLabel(printing: CollectionPrinting): string {
+    return (
+      `${printing.setCode.toUpperCase()} · #${printing.collectorNumber} · ` +
+      `${printing.setName ?? printing.setCode} (${printing.language}, ${printing.rarity}) — ` +
+      printing.finishes.join(', ')
+    );
+  }
+
+  /** Compact label shown while the Printing select is closed. */
+  selectedPrintingSummary(): string {
+    const printing = this.selectedPrinting();
+    if (printing === null) return 'No specific Printing';
+    return `${printing.setCode.toUpperCase()} · #${printing.collectorNumber} · ${printing.language}`;
   }
 
   async createLocation(): Promise<void> {
@@ -288,6 +320,12 @@ export class AddCopyDialog {
       this.loadingOptions.set(false);
     }
   }
+}
+
+function validWholeNumber(control: AbstractControl): ValidationErrors | null {
+  return typeof control.value === 'number' && Number.isInteger(control.value)
+    ? null
+    : { wholeNumber: true };
 }
 
 function defaultFinish(printing: CollectionPrinting | null): CardFinish {
