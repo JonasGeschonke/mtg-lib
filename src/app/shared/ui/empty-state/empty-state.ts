@@ -31,9 +31,13 @@ import { HlmEmptyImports } from '@spartan-ng/helm/empty';
     <hlm-empty class="border bg-muted/30">
       <hlm-empty-header>
         <hlm-empty-media variant="icon">
-          <ng-icon [name]="icon()" />
+          <ng-icon [name]="icon()" aria-hidden="true" />
         </hlm-empty-media>
-        <h2 hlmEmptyTitle>{{ title() }}</h2>
+        @if (headingLevel() === 'h1') {
+          <h1 hlmEmptyTitle>{{ title() }}</h1>
+        } @else {
+          <h2 hlmEmptyTitle>{{ title() }}</h2>
+        }
         <div hlmEmptyDescription>{{ description() }}</div>
       </hlm-empty-header>
       <hlm-empty-content>
@@ -46,4 +50,6 @@ export class EmptyState {
   readonly icon = input<string>('lucideInbox');
   readonly title = input.required<string>();
   readonly description = input.required<string>();
+  /** Standalone pages use the empty state as the page heading; in-app states sit under the page `h1`. */
+  readonly headingLevel = input<'h1' | 'h2'>('h2');
 }

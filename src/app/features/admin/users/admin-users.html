@@ -3,7 +3,7 @@
   description="Create accounts, reset passwords, and disable access. Nothing here sends email."
 >
   <button hlmBtn type="button" (click)="openCreate()">
-    <ng-icon name="lucidePlus" />
+    <ng-icon name="lucidePlus" aria-hidden="true" />
     New User
   </button>
 </app-page-header>
@@ -19,7 +19,7 @@
       (retry)="load()"
     />
   } @else {
-    <div hlmCard class="overflow-hidden p-0">
+    <div class="surface-panel overflow-hidden">
       <div class="overflow-x-auto">
         <table class="w-full text-left text-sm">
           <thead class="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
@@ -33,19 +33,23 @@
           </thead>
           <tbody>
             @for (user of users(); track user.id) {
-              <tr class="border-t border-border/70">
+              <tr
+                class="border-t border-border/70 transition-colors hover:bg-muted/40 [&:has(:focus-visible)]:bg-muted/40"
+              >
                 <td class="px-4 py-3">
-                  <div class="flex flex-col">
-                    <span class="font-medium">{{ user.email ?? 'No email' }}</span>
-                    @if (user.displayName) {
-                      <span class="text-xs text-muted-foreground">{{ user.displayName }}</span>
+                  <div class="flex min-w-0 flex-col">
+                    <span class="truncate font-medium" [title]="userLabel(user)">
+                      {{ user.displayName || user.email || 'No email' }}
+                    </span>
+                    @if (user.displayName && user.email) {
+                      <span class="truncate text-xs text-muted-foreground">{{ user.email }}</span>
                     }
                   </div>
                 </td>
                 <td class="px-4 py-3">
                   <span hlmBadge [variant]="user.role === 'administrator' ? 'default' : 'outline'">
                     @if (user.role === 'administrator') {
-                      <ng-icon name="lucideShieldCheck" />
+                      <ng-icon name="lucideShieldCheck" aria-hidden="true" />
                     }
                     {{ user.role === 'administrator' ? 'Administrator' : 'Member' }}
                   </span>
@@ -59,42 +63,58 @@
                   {{ user.lastSignInAt ? (user.lastSignInAt | date: 'medium') : 'Never' }}
                 </td>
                 <td class="px-4 py-3">
-                  <div class="flex flex-wrap justify-end gap-2">
+                  <div class="flex flex-wrap items-center justify-end gap-2">
                     <button
                       hlmBtn
                       variant="outline"
                       size="sm"
                       type="button"
+                      class="pointer-coarse:min-h-11"
                       (click)="openReset(user)"
                     >
-                      <ng-icon name="lucideKeyRound" />
+                      <ng-icon name="lucideKeyRound" aria-hidden="true" />
                       Reset password
                     </button>
-                    <button
-                      hlmBtn
-                      variant="ghost"
-                      size="sm"
-                      type="button"
-                      [disabled]="busyUserId() === user.id || user.id === currentUserId()"
-                      [attr.title]="
-                        user.id === currentUserId() ? 'You cannot disable your own account' : null
-                      "
-                      (click)="toggleDisabled(user)"
-                    >
-                      @if (busyUserId() === user.id) {
-                        <hlm-spinner aria-label="Updating account" />
-                      } @else {
-                        <ng-icon [name]="user.disabled ? 'lucideUserCheck' : 'lucideUserX'" />
-                      }
-                      {{ user.disabled ? 'Enable' : 'Disable' }}
-                    </button>
+                    @if (user.id === currentUserId()) {
+                      <span class="max-w-44 text-end text-xs text-muted-foreground">
+                        You cannot disable your own account.
+                      </span>
+                    } @else {
+                      <button
+                        hlmBtn
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        class="pointer-coarse:min-h-11"
+                        [disabled]="busyUserId() === user.id"
+                        (click)="user.disabled ? toggleDisabled(user) : openDisable(user)"
+                      >
+                        @if (busyUserId() === user.id) {
+                          <hlm-spinner aria-label="Updating account" />
+                        } @else {
+                          <ng-icon
+                            [name]="user.disabled ? 'lucideUserCheck' : 'lucideUserX'"
+                            aria-hidden="true"
+                          />
+                        }
+                        {{ user.disabled ? 'Enable' : 'Disable' }}
+                      </button>
+                    }
                   </div>
                 </td>
               </tr>
             } @empty {
               <tr>
-                <td colspan="5" class="px-4 py-8 text-center text-muted-foreground">
-                  No Users yet.
+                <td colspan="5" class="p-4">
+                  <app-empty-state
+                    icon="lucideInbox"
+                    title="No Users yet"
+                    description="Create an account, then share its password with the User yourself. Nothing here sends email."
+                  >
+                    <button hlmBtn type="button" (click)="openCreate()">
+                      Create the first User
+                    </button>
+                  </app-empty-state>
                 </td>
               </tr>
             }
@@ -104,6 +124,36 @@
     </div>
   }
 </div>
+
+<hlm-alert-dialog #disableDialog="hlmAlertDialog">
+  <hlm-alert-dialog-content *hlmAlertDialogPortal="let ctx" size="sm">
+    @if (disableTarget(); as target) {
+      <hlm-alert-dialog-header>
+        <h2 hlmAlertDialogTitle>Disable {{ userLabel(target) }}?</h2>
+        <p hlmAlertDialogDescription>
+          A disabled account cannot sign in. Its data, Decks, and Loans stay intact, and you can
+          enable it again from this page.
+        </p>
+      </hlm-alert-dialog-header>
+
+      <hlm-alert-dialog-footer>
+        <button hlmAlertDialogCancel type="button">Cancel</button>
+        <button
+          hlmAlertDialogAction
+          variant="destructive"
+          type="button"
+          [disabled]="busyUserId() === target.id"
+          (click)="confirmDisable()"
+        >
+          @if (busyUserId() === target.id) {
+            <hlm-spinner aria-label="Disabling account" />
+          }
+          {{ busyUserId() === target.id ? 'Disabling…' : 'Disable User' }}
+        </button>
+      </hlm-alert-dialog-footer>
+    }
+  </hlm-alert-dialog-content>
+</hlm-alert-dialog>
 
 <hlm-dialog #createDialog="hlmDialog">
   <form [formGroup]="createForm" (ngSubmit)="create()" novalidate>
