@@ -122,9 +122,9 @@
                       </span>
                     }
                     @if (slot.alsoPlannedIn.length > 0) {
-                      <span hlmBadge variant="outline" class="gap-1">
-                        <ng-icon name="lucideAlertTriangle" />
-                        Also in {{ overlapLabel(slot) }}
+                      <span hlmBadge variant="outline" class="max-w-full gap-1">
+                        <ng-icon name="lucideAlertTriangle" class="shrink-0" />
+                        <span class="min-w-0 truncate">Also in {{ overlapLabel(slot) }}</span>
                       </span>
                     }
                   </div>

@@ -12,7 +12,7 @@
   </button>
 </app-page-header>
 
-<div class="mt-6 space-y-4 rounded-xl border border-border bg-card p-4">
+<div class="surface-panel mt-6 space-y-4 p-4">
   <form class="flex flex-col gap-3 lg:flex-row lg:items-end" (submit)="onSubmit($event)">
     <div class="flex-1 space-y-2">
       <label hlmLabel for="loan-query">Search Loans</label>
@@ -98,7 +98,9 @@
                   <span hlmBadge [variant]="loan.state === 'active' ? 'secondary' : 'outline'">
                     {{ loan.state === 'active' ? 'Active' : 'Returned' }}
                   </span>
-                  <span hlmBadge variant="outline">{{ loanLabel(loan) }}</span>
+                  <span hlmBadge variant="outline" class="max-w-full">
+                    <span class="min-w-0 truncate">{{ loanLabel(loan) }}</span>
+                  </span>
                   <ng-icon name="lucideArrowLeftRight" class="text-muted-foreground" />
                   <p class="font-semibold">
                     {{ loan.owner.displayName ?? 'Unknown User' }}

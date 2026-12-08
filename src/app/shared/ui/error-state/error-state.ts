@@ -13,7 +13,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
   template: `
     <div hlmAlert variant="destructive">
       <ng-icon name="lucideCircleAlert" />
-      <h3 hlmAlertTitle>{{ title() }}</h3>
+      <h2 hlmAlertTitle class="text-base font-semibold">{{ title() }}</h2>
       <p hlmAlertDescription>{{ message() }}</p>
       @if (showRetry()) {
         <div hlmAlertAction>

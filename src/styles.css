@@ -86,6 +86,20 @@
   --sidebar-ring: oklch(0.553 0.013 58.071);
 }
 
+@layer components {
+  /*
+   * Shared feature-screen treatments (ADR 0016). Reach for these instead of repeating
+   * `text-sm font-medium text-muted-foreground` or `rounded-xl border border-border bg-card`.
+   */
+  .section-heading {
+    @apply text-sm font-medium text-muted-foreground;
+  }
+
+  .surface-panel {
+    @apply rounded-xl border border-border bg-card;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
