@@ -31,6 +31,7 @@ import { FieldError } from '../../shared/ui/field-error/field-error';
 import { InlineError } from '../../shared/ui/inline-error/inline-error';
 import { LoadingState } from '../../shared/ui/loading-state/loading-state';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
+import { AppSelect } from '../../shared/ui/select/app-select';
 
 @Component({
   selector: 'app-decks',
@@ -51,6 +52,7 @@ import { PageHeader } from '../../shared/ui/page-header/page-header';
     InlineError,
     LoadingState,
     PageHeader,
+    AppSelect,
   ],
   providers: [provideIcons({ lucideAlertTriangle, lucideArchive, lucideLayers, lucidePlus })],
   changeDetection: ChangeDetectionStrategy.OnPush,

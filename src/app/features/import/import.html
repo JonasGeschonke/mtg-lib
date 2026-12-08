@@ -85,7 +85,8 @@
                   <div class="space-y-1">
                     <label hlmLabel [for]="'map-' + field">{{ fieldLabels[field] }}</label>
                     <select
-                      class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+                      appSelect
+                      class="w-full"
                       [id]="'map-' + field"
                       [value]="mappingValue(field)"
                       (change)="onMappingChange(field, $event)"
@@ -118,13 +119,16 @@
           <label hlmLabel for="import-destination">Import into</label>
           <select
             id="import-destination"
-            class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+            appSelect
+            class="w-full"
             [value]="destinationId()"
             (change)="onDestinationChange($event)"
           >
             <option value="">Choose a Location</option>
             @for (location of destinationOptions(); track location.id) {
-              <option [value]="location.id">{{ location.name }}</option>
+              <option [value]="location.id">
+                {{ location | locationPath: destinationOptions() }}
+              </option>
             }
           </select>
         </div>
@@ -133,13 +137,16 @@
           <label hlmLabel for="import-parent">Recreate binders under</label>
           <select
             id="import-parent"
-            class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+            appSelect
+            class="w-full"
             [value]="parentId()"
             (change)="onParentChange($event)"
           >
             <option value="">Same as the import target</option>
             @for (location of parentOptions(); track location.id) {
-              <option [value]="location.id">{{ location.name }}</option>
+              <option [value]="location.id">
+                {{ location | locationPath: parentOptions() }}
+              </option>
             }
           </select>
         </div>
@@ -184,11 +191,7 @@
               [value]="newLocationName()"
               (input)="onNewLocationName($event)"
             />
-            <select
-              class="h-9 rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
-              [value]="newLocationType()"
-              (change)="onNewLocationType($event)"
-            >
+            <select appSelect [value]="newLocationType()" (change)="onNewLocationType($event)">
               @for (type of locationTypes; track type) {
                 <option [value]="type">{{ type }}</option>
               }

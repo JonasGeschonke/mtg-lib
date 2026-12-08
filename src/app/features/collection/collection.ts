@@ -25,8 +25,15 @@ import {
 } from '../../core/collection/collection.service';
 import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
+import { FilterBar } from '../../shared/ui/filter-bar/filter-bar';
+import { FilterChip, FilterGroup } from '../../shared/ui/filter-chip/filter-chip';
+import { FilterPanel } from '../../shared/ui/filter-panel/filter-panel';
+import { InlineBusy } from '../../shared/ui/inline-busy/inline-busy';
 import { LoadingState } from '../../shared/ui/loading-state/loading-state';
+import { LocationPathPipe } from '../../shared/ui/location-path/location-path.pipe';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
+import { AppSelect } from '../../shared/ui/select/app-select';
+import { debouncedFilter } from '../../shared/util/filter-apply';
 
 const FINISHES: readonly CardFinish[] = ['nonfoil', 'foil', 'etched'];
 const CONDITIONS: readonly CardCondition[] = ['NM', 'LP', 'MP', 'HP', 'DMG'];
@@ -47,8 +54,15 @@ const GROUP_BY: readonly { value: CollectionGroupBy; label: string }[] = [
     HlmLabelImports,
     EmptyState,
     ErrorState,
+    FilterBar,
+    FilterChip,
+    FilterGroup,
+    FilterPanel,
+    InlineBusy,
     LoadingState,
+    LocationPathPipe,
     PageHeader,
+    AppSelect,
   ],
   providers: [provideIcons({ lucideSearch, lucideX })],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -77,6 +91,21 @@ export class Collection {
     const items = this.result()?.items ?? [];
     return new Set(items.map((item) => item.card.id)).size;
   });
+
+  readonly activeFilterCount = computed(() => {
+    const filters = this.filters();
+    let count = 0;
+
+    if (filters.q.trim() !== '') count++;
+    if (filters.languages.length > 0) count++;
+    if (filters.locations.length > 0) count++;
+    if (filters.proxy !== null) count++;
+    if (filters.archived) count++;
+
+    return count + filters.finishes.length + filters.conditions.length;
+  });
+
+  private readonly _applyFilters = debouncedFilter(() => void this.search());
 
   private _requestId = 0;
 
@@ -128,11 +157,13 @@ export class Collection {
 
   setQuery(event: Event): void {
     this.patch({ q: inputValue(event) });
+    this._applyFilters();
   }
 
   setLanguage(event: Event): void {
     const value = inputValue(event).trim().toLowerCase();
     this.patch({ languages: value === '' ? [] : [value] });
+    this._applyFilters();
   }
 
   setLocation(event: Event): void {
@@ -188,19 +219,6 @@ export class Collection {
 
   languageValue(): string {
     return this.filters().languages[0] ?? '';
-  }
-
-  groupByClass(active: boolean): string {
-    const base = 'rounded-md px-3 py-1.5 text-sm font-medium transition-colors';
-    return active ? `${base} bg-primary text-primary-foreground` : `${base} hover:bg-muted`;
-  }
-
-  chipClass(selected: boolean): string {
-    const base =
-      'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors';
-    return selected
-      ? `${base} border-primary bg-primary text-primary-foreground`
-      : `${base} border-border text-foreground hover:bg-muted`;
   }
 
   image(copy: CollectionCopy): string | null {

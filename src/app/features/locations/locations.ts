@@ -31,6 +31,8 @@ import { FieldError } from '../../shared/ui/field-error/field-error';
 import { InlineError } from '../../shared/ui/inline-error/inline-error';
 import { LoadingState } from '../../shared/ui/loading-state/loading-state';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
+import { LocationPathPipe } from '../../shared/ui/location-path/location-path.pipe';
+import { AppSelect } from '../../shared/ui/select/app-select';
 import { LabelExportPanel } from '../../shared/labels/label-export';
 
 @Component({
@@ -51,6 +53,8 @@ import { LabelExportPanel } from '../../shared/labels/label-export';
     InlineError,
     LoadingState,
     PageHeader,
+    LocationPathPipe,
+    AppSelect,
     LabelExportPanel,
   ],
   providers: [provideIcons({ lucideFolderTree, lucidePlus, lucideQrCode })],

@@ -60,6 +60,8 @@ import { FieldError } from '../../../shared/ui/field-error/field-error';
 import { InlineError } from '../../../shared/ui/inline-error/inline-error';
 import { LoadingState } from '../../../shared/ui/loading-state/loading-state';
 import { PageHeader } from '../../../shared/ui/page-header/page-header';
+import { LocationPathPipe } from '../../../shared/ui/location-path/location-path.pipe';
+import { AppSelect } from '../../../shared/ui/select/app-select';
 
 type AddMode = 'slot' | 'commander';
 type PresenceFilter = 'all' | 'present' | 'missing';
@@ -83,6 +85,8 @@ type PresenceFilter = 'all' | 'present' | 'missing';
     InlineError,
     LoadingState,
     PageHeader,
+    LocationPathPipe,
+    AppSelect,
   ],
   providers: [
     provideIcons({

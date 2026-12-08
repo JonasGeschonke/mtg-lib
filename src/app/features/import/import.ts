@@ -39,6 +39,8 @@ import {
 import { sha256Hex } from '../../core/imports/sha256';
 import { InlineError } from '../../shared/ui/inline-error/inline-error';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
+import { LocationPathPipe } from '../../shared/ui/location-path/location-path.pipe';
+import { AppSelect } from '../../shared/ui/select/app-select';
 
 type Step = 'choose' | 'review' | 'applying' | 'done';
 
@@ -63,6 +65,8 @@ const VISIBLE_ROWS = 150;
     HlmTextareaImports,
     InlineError,
     PageHeader,
+    LocationPathPipe,
+    AppSelect,
   ],
   providers: [
     provideIcons({

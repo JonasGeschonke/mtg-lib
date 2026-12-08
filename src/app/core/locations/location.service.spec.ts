@@ -5,6 +5,8 @@ import {
   LocationService,
   flattenLocationTree,
   locationAndDescendantIds,
+  locationPathLabel,
+  locationPathLabels,
 } from './location.service';
 
 function makeNode(
@@ -65,6 +67,31 @@ describe('locationAndDescendantIds', () => {
     ];
 
     expect([...locationAndDescendantIds('a', nodes)].sort()).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('locationPathLabels', () => {
+  it('labels duplicate names with their full path', () => {
+    const nodes = [
+      makeNode({ id: 'case', name: 'Case' }),
+      makeNode({ id: 'binder-a', name: 'Binder', parentId: 'case' }),
+      makeNode({ id: 'binder-b', name: 'Binder', parentId: 'binder-a' }),
+      makeNode({ id: 'trade', name: 'Trades' }),
+    ];
+
+    const labels = locationPathLabels(nodes);
+
+    expect(labels.get('case')).toBe('Case');
+    expect(labels.get('binder-a')).toBe('Case / Binder');
+    expect(labels.get('binder-b')).toBe('Case / Binder / Binder');
+    expect(locationPathLabel(nodes[2], nodes)).toBe('Case / Binder / Binder');
+    expect(locationPathLabel(nodes[3], nodes)).toBe('Trades');
+  });
+
+  it('falls back to the Location name for an orphaned parent', () => {
+    const nodes = [makeNode({ id: 'a', name: 'Loose Binder', parentId: 'missing' })];
+
+    expect(locationPathLabels(nodes).get('a')).toBe('Loose Binder');
   });
 });
 
