@@ -37,7 +37,35 @@
   }
 
   <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-    <div class="space-y-6">
+    <section class="surface-panel p-4 lg:col-start-2 lg:row-start-1">
+      <h2 class="font-semibold tracking-tight">Commander validation</h2>
+      <p class="mt-1 text-sm text-muted-foreground">
+        Warnings only. A Deck always saves, and each warning names what to fix.
+      </p>
+
+      @if (warnings().length === 0) {
+        <div hlmAlert class="mt-4 border-emerald-600/30 bg-emerald-500/10">
+          <ng-icon name="lucideCheck" class="text-emerald-600" />
+          <p hlmAlertDescription class="text-foreground">
+            No warnings. This Deck looks legal for Commander.
+          </p>
+        </div>
+      } @else {
+        <ul class="mt-4 space-y-3">
+          @for (warning of warnings(); track $index) {
+            <li>
+              <div hlmAlert class="border-amber-600/30 bg-amber-500/10">
+                <ng-icon name="lucideAlertTriangle" class="text-amber-600" />
+                <h3 hlmAlertTitle>{{ warningLabel(warning.code) }}</h3>
+                <p hlmAlertDescription class="mt-1">{{ warning.message }}</p>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <div class="space-y-6 lg:col-start-1 lg:row-span-2 lg:row-start-1">
       <section class="rounded-xl border border-border bg-card">
         <header
           class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-4 py-3"
@@ -62,35 +90,37 @@
           }
         </header>
 
-        <div class="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
-          <button
-            hlmBtn
-            size="sm"
-            [variant]="presenceFilter() === 'all' ? 'secondary' : 'ghost'"
-            type="button"
-            (click)="setPresenceFilter('all')"
-          >
-            All <span class="ms-1 text-xs text-muted-foreground">{{ deck.slots.length }}</span>
-          </button>
-          <button
-            hlmBtn
-            size="sm"
-            [variant]="presenceFilter() === 'present' ? 'secondary' : 'ghost'"
-            type="button"
-            (click)="setPresenceFilter('present')"
-          >
-            Present <span class="ms-1 text-xs text-muted-foreground">{{ presentCount() }}</span>
-          </button>
-          <button
-            hlmBtn
-            size="sm"
-            [variant]="presenceFilter() === 'missing' ? 'secondary' : 'ghost'"
-            type="button"
-            (click)="setPresenceFilter('missing')"
-          >
-            Missing <span class="ms-1 text-xs text-muted-foreground">{{ missingCount() }}</span>
-          </button>
-        </div>
+        @if (deck.slots.length > 0) {
+          <div class="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
+            <button
+              hlmBtn
+              size="sm"
+              [variant]="presenceFilter() === 'all' ? 'secondary' : 'ghost'"
+              type="button"
+              (click)="setPresenceFilter('all')"
+            >
+              All <span class="ms-1 text-xs text-muted-foreground">{{ deck.slots.length }}</span>
+            </button>
+            <button
+              hlmBtn
+              size="sm"
+              [variant]="presenceFilter() === 'present' ? 'secondary' : 'ghost'"
+              type="button"
+              (click)="setPresenceFilter('present')"
+            >
+              Present <span class="ms-1 text-xs text-muted-foreground">{{ presentCount() }}</span>
+            </button>
+            <button
+              hlmBtn
+              size="sm"
+              [variant]="presenceFilter() === 'missing' ? 'secondary' : 'ghost'"
+              type="button"
+              (click)="setPresenceFilter('missing')"
+            >
+              Missing <span class="ms-1 text-xs text-muted-foreground">{{ missingCount() }}</span>
+            </button>
+          </div>
+        }
 
         @if (deck.slots.length === 0) {
           <div class="px-4 py-10 text-center text-sm text-muted-foreground">
@@ -124,7 +154,9 @@
                     @if (slot.alsoPlannedIn.length > 0) {
                       <span hlmBadge variant="outline" class="max-w-full gap-1">
                         <ng-icon name="lucideAlertTriangle" class="shrink-0" />
-                        <span class="min-w-0 truncate">Also in {{ overlapLabel(slot) }}</span>
+                        <span class="min-w-0 truncate" [title]="'Also in ' + overlapLabel(slot)">
+                          Also in {{ overlapLabel(slot) }}
+                        </span>
                       </span>
                     }
                   </div>
@@ -133,9 +165,12 @@
                     {{ identityLabel(slot) }}
                   </p>
                   @if (copySummary(slot); as summary) {
-                    <p class="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                      <ng-icon name="lucideMapPin" />
-                      {{ summary }}
+                    <p
+                      class="mt-1 flex min-w-0 items-center gap-1 text-xs text-muted-foreground"
+                      [title]="summary"
+                    >
+                      <ng-icon name="lucideMapPin" class="shrink-0" />
+                      <span class="min-w-0 truncate">{{ summary }}</span>
                     </p>
                   }
                   @if (slot.note) {
@@ -173,7 +208,7 @@
                       type="button"
                       [attr.aria-label]="'Remove ' + slot.cardName"
                       title="Remove planned Slot"
-                      (click)="removeSlot(slot)"
+                      (click)="requestRemoveSlot(slot)"
                     >
                       <ng-icon name="lucideX" />
                     </button>
@@ -234,7 +269,7 @@
                     variant="ghost"
                     size="sm"
                     type="button"
-                    (click)="removeCommander(commander.cardId)"
+                    (click)="requestRemoveCommander(commander)"
                   >
                     Remove
                   </button>
@@ -246,36 +281,8 @@
       </section>
     </div>
 
-    <aside class="space-y-4">
-      <section class="rounded-xl border border-border bg-card p-4">
-        <h2 class="font-semibold tracking-tight">Commander validation</h2>
-        <p class="mt-1 text-sm text-muted-foreground">
-          Warnings only. A Deck always saves, and each warning names what to fix.
-        </p>
-
-        @if (warnings().length === 0) {
-          <div
-            class="mt-4 flex items-start gap-2 rounded-lg border border-emerald-600/30 bg-emerald-500/10 px-3 py-2 text-sm"
-          >
-            <ng-icon name="lucideCheck" class="mt-0.5 text-emerald-600" />
-            <p>No warnings. This Deck looks legal for Commander.</p>
-          </div>
-        } @else {
-          <ul class="mt-4 space-y-3">
-            @for (warning of warnings(); track $index) {
-              <li class="rounded-lg border border-amber-600/30 bg-amber-500/10 px-3 py-2 text-sm">
-                <p class="flex items-center gap-1.5 font-medium">
-                  <ng-icon name="lucideAlertTriangle" class="text-amber-600" />
-                  {{ warningLabel(warning.code) }}
-                </p>
-                <p class="mt-1 text-muted-foreground">{{ warning.message }}</p>
-              </li>
-            }
-          </ul>
-        }
-      </section>
-
-      <section class="rounded-xl border border-border bg-card p-4 text-sm">
+    <aside class="space-y-4 lg:col-start-2 lg:row-start-2">
+      <section class="surface-panel p-4 text-sm">
         <h2 class="font-semibold tracking-tight">Deck</h2>
         <dl class="mt-3 space-y-2">
           <div class="flex justify-between gap-3">
@@ -283,20 +290,18 @@
             <dd>{{ deck.formatName }}</dd>
           </div>
           <div class="flex justify-between gap-3">
-            <dt class="text-muted-foreground">Cards</dt>
+            <dt class="text-muted-foreground">
+              Cards <span class="text-xs">(including commanders)</span>
+            </dt>
             <dd>{{ counts()?.cards ?? 0 }}</dd>
           </div>
           <div class="flex justify-between gap-3">
             <dt class="text-muted-foreground">Present</dt>
-            <dd>{{ counts()?.assignedSlots ?? 0 }}</dd>
+            <dd>{{ presentCount() }}</dd>
           </div>
           <div class="flex justify-between gap-3">
             <dt class="text-muted-foreground">Missing</dt>
-            <dd>{{ counts()?.plannedSlots ?? 0 }}</dd>
-          </div>
-          <div class="flex justify-between gap-3">
-            <dt class="text-muted-foreground">Slots</dt>
-            <dd>{{ counts()?.slots ?? 0 }}</dd>
+            <dd>{{ missingCount() }}</dd>
           </div>
           <div class="flex justify-between gap-3">
             <dt class="text-muted-foreground">Commanders</dt>
@@ -486,12 +491,16 @@
 
         @if (addSearching()) {
           <div class="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-            <hlm-spinner aria-label="Preparing the catalog" />
-            Preparing the local catalog…
+            <hlm-spinner aria-label="Searching the catalog" />
+            Searching the local catalog…
           </div>
-        } @else if (addResults().length === 0) {
+        } @else if (!addSearched()) {
           <p class="py-6 text-center text-sm text-muted-foreground">
             Search the catalog to see Cards.
+          </p>
+        } @else if (addResults().length === 0) {
+          <p class="py-6 text-center text-sm text-muted-foreground">
+            No Cards match “{{ addSearchedQuery() }}”. Try a different name or oracle text.
           </p>
         } @else {
           <ul class="divide-y divide-border rounded-lg border border-border">
@@ -606,7 +615,7 @@
                 @if (candidatesForSlot(slot); as candidates) {
                   @if (candidates.length === 0) {
                     <p class="mt-2 text-sm text-muted-foreground">
-                      No matching Card Copy in the selected Location.
+                      {{ emptyCandidateMessage(slot) }}
                     </p>
                   } @else {
                     <select
@@ -655,6 +664,10 @@
           Movement for each copy.
         </p>
       </hlm-alert-dialog-header>
+
+      @if (conflictError(); as message) {
+        <app-inline-error title="Card Copies not assigned" [message]="message" />
+      }
 
       <ul class="space-y-2 py-2 text-sm">
         @for (conflict of assignConflicts(); track conflict.slotId) {
@@ -727,4 +740,48 @@
       </hlm-dialog-footer>
     </hlm-dialog-content>
   </hlm-dialog>
+
+  <hlm-alert-dialog #removeDialog="hlmAlertDialog">
+    <hlm-alert-dialog-content *hlmAlertDialogPortal="let ctx" size="sm">
+      @if (removeTarget(); as target) {
+        <hlm-alert-dialog-header>
+          <h2 hlmAlertDialogTitle>
+            {{
+              target.kind === 'slot'
+                ? 'Remove ' + target.slot.cardName + '?'
+                : 'Remove ' + target.cardName + ' as commander?'
+            }}
+          </h2>
+          <p hlmAlertDialogDescription>
+            @if (target.kind === 'slot') {
+              This removes the planned Slot from the Deck. A Card Copy assigned to it must be
+              unassigned first.
+            } @else {
+              The Card stays planned in the Deck; only its commander designation is removed.
+            }
+          </p>
+        </hlm-alert-dialog-header>
+
+        @if (removeError(); as message) {
+          <app-inline-error title="Deck not changed" [message]="message" />
+        }
+
+        <hlm-alert-dialog-footer>
+          <button hlmAlertDialogCancel type="button">Cancel</button>
+          <button
+            hlmAlertDialogAction
+            variant="destructive"
+            type="button"
+            [disabled]="removeSubmitting()"
+            (click)="confirmRemove()"
+          >
+            @if (removeSubmitting()) {
+              <hlm-spinner aria-label="Removing from the Deck" />
+            }
+            {{ removeSubmitting() ? 'Removing…' : 'Remove' }}
+          </button>
+        </hlm-alert-dialog-footer>
+      }
+    </hlm-alert-dialog-content>
+  </hlm-alert-dialog>
 }
