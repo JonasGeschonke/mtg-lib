@@ -63,7 +63,8 @@ export class AppShell {
   private readonly _router = inject(Router);
   private readonly _configService = inject(AppConfigService);
 
-  readonly userEmail = computed(() => this._auth.user()?.email ?? 'Signed in');
+  readonly userEmail = computed(() => this._auth.user()?.email ?? null);
+  readonly accountLabel = computed(() => this.userEmail() ?? 'Signed in');
   readonly config = this._configService.config;
 
   private readonly _configDialog = viewChild.required<HlmDialog>('configDialog');
