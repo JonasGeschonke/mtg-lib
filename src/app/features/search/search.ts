@@ -7,13 +7,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import {
-  lucideChevronLeft,
-  lucideChevronRight,
-  lucidePlus,
-  lucideSearch,
-  lucideX,
-} from '@ng-icons/lucide';
+import { lucideChevronRight, lucidePlus, lucideSearch, lucideX } from '@ng-icons/lucide';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toast } from '@spartan-ng/brain/sonner';
@@ -45,6 +39,7 @@ import { InlineBusy } from '../../shared/ui/inline-busy/inline-busy';
 import { LoadingState } from '../../shared/ui/loading-state/loading-state';
 import { LocationPathPipe } from '../../shared/ui/location-path/location-path.pipe';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
+import { Pagination } from '../../shared/ui/pagination/pagination';
 import { AppSelect } from '../../shared/ui/select/app-select';
 import { debouncedFilter } from '../../shared/util/filter-apply';
 import { AddCopyDialog } from '../collection/add-copy-dialog/add-copy-dialog';
@@ -102,13 +97,13 @@ type ArrayFilterKey =
     LoadingState,
     LocationPathPipe,
     PageHeader,
+    Pagination,
     AppSelect,
     AddCopyDialog,
     ClampText,
   ],
   providers: [
     provideIcons({
-      lucideChevronLeft,
       lucideChevronRight,
       lucidePlus,
       lucideSearch,
