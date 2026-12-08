@@ -21,6 +21,18 @@ describe('shared UI primitives', () => {
     expect(fixture.nativeElement.querySelector('h3')).toBeNull();
   });
 
+  it('renders a standalone empty state as the page h1', () => {
+    const fixture = TestBed.createComponent(EmptyState);
+    fixture.componentRef.setInput('title', 'Page not found');
+    fixture.componentRef.setInput('description', 'This page has moved.');
+    fixture.componentRef.setInput('headingLevel', 'h1');
+    fixture.detectChanges();
+
+    const title = fixture.nativeElement.querySelector('h1');
+    expect(title?.textContent?.trim()).toBe('Page not found');
+    expect(fixture.nativeElement.querySelector('h2')).toBeNull();
+  });
+
   it('renders the error-state title at the same h2 level and separates it from the message', () => {
     const fixture = TestBed.createComponent(ErrorState);
     fixture.componentRef.setInput('title', 'Decks could not be loaded');
@@ -32,6 +44,18 @@ describe('shared UI primitives', () => {
     expect(title?.className).toContain('text-base');
     expect(title?.className).toContain('font-semibold');
     expect(fixture.nativeElement.querySelector('h3')).toBeNull();
+  });
+
+  it('renders a standalone error state as the page h1', () => {
+    const fixture = TestBed.createComponent(ErrorState);
+    fixture.componentRef.setInput('title', 'Configuration could not be loaded');
+    fixture.componentRef.setInput('message', 'config.json is missing.');
+    fixture.componentRef.setInput('headingLevel', 'h1');
+    fixture.detectChanges();
+
+    const title = fixture.nativeElement.querySelector('h1');
+    expect(title?.textContent?.trim()).toBe('Configuration could not be loaded');
+    expect(fixture.nativeElement.querySelector('h2')).toBeNull();
   });
 
   it('announces the loading label once and treats the spinner as decorative', () => {

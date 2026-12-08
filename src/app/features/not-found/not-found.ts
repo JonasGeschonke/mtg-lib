@@ -10,6 +10,7 @@ import { EmptyState } from '../../shared/ui/empty-state/empty-state';
   template: `
     <app-empty-state
       icon="lucideSearch"
+      headingLevel="h1"
       title="Page not found"
       description="The page you were looking for does not exist or has moved."
     >

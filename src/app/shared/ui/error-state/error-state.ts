@@ -12,7 +12,7 @@ import { InlineError } from '../inline-error/inline-error';
       [message]="message()"
       [showRetry]="showRetry()"
       [retryLabel]="retryLabel()"
-      headingLevel="h2"
+      [headingLevel]="headingLevel()"
       (retry)="retry.emit()"
     />
   `,
@@ -22,5 +22,6 @@ export class ErrorState {
   readonly message = input.required<string>();
   readonly showRetry = input<boolean>(false);
   readonly retryLabel = input<string>('Try again');
+  readonly headingLevel = input<'h1' | 'h2'>('h2');
   readonly retry = output<void>();
 }
