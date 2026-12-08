@@ -1,0 +1,57 @@
+<section class="space-y-3" aria-labelledby="decklist-review-heading">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h3 id="decklist-review-heading" class="text-sm font-semibold">Decklist review</h3>
+    @if (preparing()) {
+      <app-inline-busy [label]="preparingLabel()" />
+    }
+  </div>
+
+  @if (errorMessage(); as message) {
+    <app-inline-error title="Decklist not reviewed" [message]="message" />
+  }
+
+  @if (!preparing()) {
+    @if (review(); as result) {
+      @if (result.lines.length === 0) {
+        <p class="text-sm text-muted-foreground">
+          No Card lines were found. Paste one Card per line, for example
+          <code>4 Sol Ring</code>.
+        </p>
+      } @else {
+        <p id="decklist-review-summary" class="text-sm text-muted-foreground">
+          {{ summary().join(' · ') }}
+        </p>
+
+        <ul class="space-y-2" aria-label="Reviewed decklist lines">
+          @for (line of result.lines; track line.sourceLine) {
+            @let view = presentation(line);
+            <li [attr.data-status]="line.status" [class]="view.className">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                    <span class="font-medium">{{ line.quantity }}×</span>
+                    <span class="break-words font-medium">
+                      {{ line.name ?? 'Unreadable line' }}
+                    </span>
+                    @if (printingLabel(line); as printing) {
+                      <span class="text-xs text-muted-foreground">{{ printing }}</span>
+                    }
+                  </p>
+                  <p class="mt-1 text-xs text-muted-foreground">{{ view.detail }}</p>
+                </div>
+
+                <span hlmBadge [variant]="view.variant" class="shrink-0">
+                  {{ view.label }}
+                </span>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    } @else if (errorMessage() === null) {
+      <p class="text-sm text-muted-foreground">
+        Paste a decklist to review it against your Collection.
+      </p>
+    }
+  }
+</section>

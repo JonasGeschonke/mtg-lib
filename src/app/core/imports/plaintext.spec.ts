@@ -73,6 +73,7 @@ describe('parsePlaintext', () => {
     const [entry] = parsePlaintext('4 (CMR) 1');
 
     expect(entry.query.name).toBeNull();
+    expect(entry.quantity).toBe(4);
     expect(entry.warning).toContain('no Card name');
   });
 });
