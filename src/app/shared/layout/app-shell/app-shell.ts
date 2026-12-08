@@ -17,6 +17,8 @@ import {
   lucideLogOut,
   lucideMenu,
   lucideMoon,
+  lucidePanelLeftClose,
+  lucidePanelLeftOpen,
   lucideSearch,
   lucideSettings,
   lucideSun,
@@ -26,6 +28,7 @@ import { HlmDialog, HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmSheetImports } from '@spartan-ng/helm/sheet';
 import { AuthService } from '../../../core/auth/auth.service';
+import { SidebarService } from '../../../core/layout/sidebar.service';
 import { AppConfigService } from '../../../core/runtime-config/app-config.service';
 import { ThemeService } from '../../../core/theme/theme.service';
 import { CommandPalette } from '../command-palette/command-palette';
@@ -52,6 +55,8 @@ import { NavLinks } from '../nav-links/nav-links';
       lucideLogOut,
       lucideMenu,
       lucideMoon,
+      lucidePanelLeftClose,
+      lucidePanelLeftOpen,
       lucideSearch,
       lucideSettings,
       lucideSun,
@@ -67,6 +72,14 @@ export class AppShell {
   private readonly _auth = inject(AuthService);
   private readonly _router = inject(Router);
   private readonly _configService = inject(AppConfigService);
+
+  readonly sidebar = inject(SidebarService);
+  readonly sidebarToggleLabel = computed(() =>
+    this.sidebar.collapsed() ? 'Expand sidebar' : 'Collapse sidebar',
+  );
+  readonly sidebarToggleIcon = computed(() =>
+    this.sidebar.collapsed() ? 'lucidePanelLeftOpen' : 'lucidePanelLeftClose',
+  );
 
   readonly theme = inject(ThemeService);
   readonly themeToggleLabel = computed(() =>

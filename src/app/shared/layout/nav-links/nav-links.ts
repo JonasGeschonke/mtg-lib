@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -17,6 +17,8 @@ import { NAV_ITEMS } from '../nav-items';
 /**
  * Main navigation shared by the desktop sidebar and the mobile sheet.
  * Emits `navigate` so the mobile sheet can close after a link is chosen.
+ * When `collapsed`, it renders an icon rail; each link keeps its accessible
+ * name through a screen-reader-only label and shows the label as a tooltip.
  */
 @Component({
   selector: 'app-nav-links',
@@ -41,11 +43,14 @@ import { NAV_ITEMS } from '../nav-items';
           [routerLink]="item.path"
           routerLinkActive="bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary! hover:text-sidebar-primary-foreground!"
           ariaCurrentWhenActive="page"
-          class="flex items-center gap-3 rounded-md px-2 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-sidebar-ring pointer-coarse:min-h-11"
+          [class.justify-center]="collapsed()"
+          [class.px-2]="!collapsed()"
+          [attr.title]="collapsed() ? item.label : null"
+          class="flex items-center gap-3 rounded-md py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-sidebar-ring pointer-coarse:min-h-11"
           (click)="navigate.emit()"
         >
           <ng-icon [name]="item.icon" class="text-base" />
-          <span>{{ item.label }}</span>
+          <span [class.sr-only]="collapsed()">{{ item.label }}</span>
         </a>
       }
     </nav>
@@ -53,6 +58,8 @@ import { NAV_ITEMS } from '../nav-items';
 })
 export class NavLinks {
   private readonly _auth = inject(AuthService);
+
+  readonly collapsed = input(false);
 
   readonly items = computed(() =>
     NAV_ITEMS.filter((item) => !item.administratorOnly || this._auth.isAdministrator()),
