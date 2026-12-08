@@ -122,7 +122,7 @@ export function parsePlaintext(text: string): PlaintextEntry[] {
     if (name === '') {
       entries.push({
         sourceLine,
-        quantity: 1,
+        quantity: Math.min(quantity, 1000),
         query: emptyQuery(),
         warning: `Line ${sourceLine} has no Card name.`,
       });
