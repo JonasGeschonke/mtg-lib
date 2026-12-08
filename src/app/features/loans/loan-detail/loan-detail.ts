@@ -36,6 +36,8 @@ import { ErrorState } from '../../../shared/ui/error-state/error-state';
 import { InlineError } from '../../../shared/ui/inline-error/inline-error';
 import { LoadingState } from '../../../shared/ui/loading-state/loading-state';
 import { PageHeader } from '../../../shared/ui/page-header/page-header';
+import { LocationPathPipe } from '../../../shared/ui/location-path/location-path.pipe';
+import { AppSelect } from '../../../shared/ui/select/app-select';
 
 @Component({
   selector: 'app-loan-detail',
@@ -53,6 +55,8 @@ import { PageHeader } from '../../../shared/ui/page-header/page-header';
     InlineError,
     LoadingState,
     PageHeader,
+    LocationPathPipe,
+    AppSelect,
   ],
   providers: [
     provideIcons({ lucideArrowLeft, lucideArrowLeftRight, lucideHandshake, lucideUndo2 }),

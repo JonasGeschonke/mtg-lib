@@ -12,7 +12,6 @@ import {
   lucideChevronRight,
   lucidePlus,
   lucideSearch,
-  lucideSlidersHorizontal,
   lucideX,
 } from '@ng-icons/lucide';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -40,8 +39,14 @@ import {
 } from '../../core/catalog/catalog-search.service';
 import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
+import { FilterChip, FilterGroup } from '../../shared/ui/filter-chip/filter-chip';
+import { FilterPanel } from '../../shared/ui/filter-panel/filter-panel';
+import { InlineBusy } from '../../shared/ui/inline-busy/inline-busy';
 import { LoadingState } from '../../shared/ui/loading-state/loading-state';
+import { LocationPathPipe } from '../../shared/ui/location-path/location-path.pipe';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
+import { AppSelect } from '../../shared/ui/select/app-select';
+import { debouncedFilter } from '../../shared/util/filter-apply';
 import { AddCopyDialog } from '../collection/add-copy-dialog/add-copy-dialog';
 
 const EMPTY_FACETS: CatalogFacets = {
@@ -89,8 +94,14 @@ type ArrayFilterKey =
     HlmLabelImports,
     EmptyState,
     ErrorState,
+    FilterChip,
+    FilterGroup,
+    FilterPanel,
+    InlineBusy,
     LoadingState,
+    LocationPathPipe,
     PageHeader,
+    AppSelect,
     AddCopyDialog,
   ],
   providers: [
@@ -99,7 +110,6 @@ type ArrayFilterKey =
       lucideChevronRight,
       lucidePlus,
       lucideSearch,
-      lucideSlidersHorizontal,
       lucideX,
     }),
   ],
@@ -124,6 +134,37 @@ export class Search {
     const result = this.result();
     return result === null ? 1 : Math.max(1, Math.ceil(result.total / result.pageSize));
   });
+
+  readonly activeFilterCount = computed(() => {
+    const filters = this.filters();
+    let count =
+      filters.colors.length +
+      filters.sets.length +
+      filters.rarities.length +
+      filters.keywords.length +
+      filters.finishes.length +
+      filters.conditions.length +
+      filters.languages.length +
+      filters.locations.length;
+
+    if (filters.q.trim() !== '') count++;
+    if (filters.typeLine.trim() !== '') count++;
+    if (filters.manaValueMin !== null) count++;
+    if (filters.manaValueMax !== null) count++;
+    if (filters.powerMin !== null) count++;
+    if (filters.powerMax !== null) count++;
+    if (filters.powerText.trim() !== '') count++;
+    if (filters.toughnessMin !== null) count++;
+    if (filters.toughnessMax !== null) count++;
+    if (filters.toughnessText.trim() !== '') count++;
+    if (filters.commanderLegal) count++;
+    if (filters.owned !== null) count++;
+    if (filters.proxy !== null) count++;
+
+    return count;
+  });
+
+  private readonly _applyFilters = debouncedFilter(() => void this.search());
 
   readonly colors = COLORS;
   readonly finishes = FINISHES;
@@ -170,8 +211,13 @@ export class Search {
   }
 
   async search(page?: number): Promise<void> {
+    const pageChanged = page !== undefined && page !== this.filters().page;
     if (page !== undefined) {
       this.filters.update((filters) => ({ ...filters, page }));
+    }
+
+    if (pageChanged) {
+      scrollToTop();
     }
 
     const requestId = ++this._requestId;
@@ -234,42 +280,52 @@ export class Search {
 
   setQuery(event: Event): void {
     this.patch({ q: inputValue(event) });
+    this._applyFilters();
   }
 
   setTypeLine(event: Event): void {
     this.patch({ typeLine: inputValue(event) });
+    this._applyFilters();
   }
 
   setManaMin(event: Event): void {
     this.patch({ manaValueMin: numberValue(event) });
+    this._applyFilters();
   }
 
   setManaMax(event: Event): void {
     this.patch({ manaValueMax: numberValue(event) });
+    this._applyFilters();
   }
 
   setPowerMin(event: Event): void {
     this.patch({ powerMin: numberValue(event) });
+    this._applyFilters();
   }
 
   setPowerMax(event: Event): void {
     this.patch({ powerMax: numberValue(event) });
+    this._applyFilters();
   }
 
   setPowerText(event: Event): void {
     this.patch({ powerText: inputValue(event) });
+    this._applyFilters();
   }
 
   setToughnessMin(event: Event): void {
     this.patch({ toughnessMin: numberValue(event) });
+    this._applyFilters();
   }
 
   setToughnessMax(event: Event): void {
     this.patch({ toughnessMax: numberValue(event) });
+    this._applyFilters();
   }
 
   setToughnessText(event: Event): void {
     this.patch({ toughnessText: inputValue(event) });
+    this._applyFilters();
   }
 
   setCommanderLegal(value: boolean): void {
@@ -337,19 +393,6 @@ export class Search {
 
   isSelected(key: ArrayFilterKey, value: string): boolean {
     return (this.filters()[key] as readonly string[]).includes(value);
-  }
-
-  chipClass(selected: boolean): string {
-    const base =
-      'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors';
-    return selected
-      ? `${base} border-primary bg-primary text-primary-foreground`
-      : `${base} border-border text-foreground hover:bg-muted`;
-  }
-
-  scopeClass(active: boolean): string {
-    const base = 'rounded-md px-3 py-1.5 text-sm font-medium transition-colors';
-    return active ? `${base} bg-primary text-primary-foreground` : `${base} hover:bg-muted`;
   }
 
   ownedValue(): string {
@@ -440,4 +483,9 @@ function numberValue(event: Event): number | null {
 
 function defaultDirection(sort: SearchSort): SortDirection {
   return sort === 'rarity' || sort === 'release_date' ? 'desc' : 'asc';
+}
+
+function scrollToTop(): void {
+  if (typeof window === 'undefined') return;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }

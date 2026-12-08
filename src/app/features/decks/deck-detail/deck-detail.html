@@ -355,11 +355,7 @@
 
           <div class="space-y-2">
             <label hlmLabel for="edit-deck-format">Format</label>
-            <select
-              id="edit-deck-format"
-              class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
-              formControlName="format"
-            >
+            <select id="edit-deck-format" appSelect class="w-full" formControlName="format">
               @for (format of formatOptions; track format.value) {
                 <option [value]="format.value">{{ format.label }}</option>
               }
@@ -406,7 +402,8 @@
               <label hlmLabel for="archive-destination">Destination for assigned Card Copies</label>
               <select
                 id="archive-destination"
-                class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+                appSelect
+                class="w-full"
                 formControlName="destinationId"
                 [attr.aria-invalid]="destinationOptions().length === 0"
                 [attr.aria-describedby]="
@@ -414,7 +411,9 @@
                 "
               >
                 @for (location of destinationOptions(); track location.id) {
-                  <option [value]="location.id">{{ location.name }}</option>
+                  <option [value]="location.id">
+                    {{ location | locationPath: destinationOptions() }}
+                  </option>
                 }
               </select>
               @if (destinationOptions().length === 0) {
@@ -568,13 +567,16 @@
           />
           <select
             aria-label="Filter available Card Copies by Location"
-            class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+            appSelect
+            class="w-full"
             [value]="assignLocationId()"
             (change)="setAssignLocation($event)"
           >
             <option value="">Any Location</option>
             @for (location of assignLocationOptions(); track location.id) {
-              <option [value]="location.id">{{ location.name }}</option>
+              <option [value]="location.id">
+                {{ location | locationPath: assignLocationOptions() }}
+              </option>
             }
           </select>
         </div>
@@ -608,7 +610,8 @@
                     </p>
                   } @else {
                     <select
-                      class="mt-2 h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+                      appSelect
+                      class="mt-2 w-full"
                       [attr.aria-label]="'Card Copy for ' + slot.cardName"
                       [value]="selectedCopyId(slot.id)"
                       (change)="selectCopy(slot.id, $any($event.target).value)"
@@ -698,13 +701,16 @@
           <label hlmLabel for="unassign-destination">Destination</label>
           <select
             id="unassign-destination"
-            class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+            appSelect
+            class="w-full"
             [value]="unassignDestinationId()"
             (change)="setUnassignDestination($event)"
           >
             <option value="">Keep in the current Location (the Deck)</option>
             @for (location of unassignDestinations(); track location.id) {
-              <option [value]="location.id">Move to {{ location.name }}</option>
+              <option [value]="location.id">
+                Move to {{ location | locationPath: unassignDestinations() }}
+              </option>
             }
           </select>
         </div>
