@@ -90,7 +90,7 @@
       [showRetry]="true"
       (retry)="load()"
     />
-  } @else if (activeDecks().length === 0 && archivedDecks().length === 0) {
+  } @else if (decks().length === 0) {
     <app-empty-state
       icon="lucideLayers"
       title="No Decks yet"
@@ -102,10 +102,13 @@
     <section class="space-y-4">
       @if (activeDecks().length > 0) {
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <p class="text-sm text-muted-foreground">
-            {{ activeDecks().length }} active
-            {{ activeDecks().length === 1 ? 'Deck' : 'Decks' }}
-          </p>
+          <div>
+            <h2 class="section-heading">Active Decks</h2>
+            <p class="text-sm text-muted-foreground" role="status" aria-live="polite">
+              {{ activeDecks().length }} active
+              {{ activeDecks().length === 1 ? 'Deck' : 'Decks' }}
+            </p>
+          </div>
           @if (warningCount() > 0) {
             <span hlmBadge variant="secondary" class="gap-1">
               <ng-icon name="lucideAlertTriangle" />
@@ -122,10 +125,17 @@
             >
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                  <h2 class="truncate font-semibold tracking-tight">{{ deck.name }}</h2>
+                  <h3 class="truncate font-semibold tracking-tight" [title]="deck.name">
+                    {{ deck.name }}
+                  </h3>
                   <p class="text-sm text-muted-foreground">{{ deck.formatName }}</p>
                 </div>
-                <span hlmBadge variant="outline">{{ deck.warningCount }} warn</span>
+                @if (deck.warningCount > 0) {
+                  <span hlmBadge variant="outline" class="shrink-0">
+                    {{ deck.warningCount }}
+                    {{ deck.warningCount === 1 ? 'warning' : 'warnings' }}
+                  </span>
+                }
               </div>
 
               <div class="space-y-1 text-sm">
@@ -133,7 +143,9 @@
                   <span class="font-medium">{{ cardCount(deck) }}</span>
                   <span class="text-muted-foreground"> planned</span>
                 </p>
-                <p class="truncate text-muted-foreground">{{ commanderLabel(deck) }}</p>
+                <p class="truncate text-muted-foreground" [title]="commanderLabel(deck)">
+                  {{ commanderLabel(deck) }}
+                </p>
               </div>
 
               @if (deck.warnings.length > 0) {
@@ -142,7 +154,7 @@
                 </p>
               }
 
-              <p class="mt-auto text-xs text-muted-foreground">
+              <p class="mt-auto truncate text-xs text-muted-foreground">
                 {{ deck.creatorName ?? 'Unknown creator' }}
               </p>
             </a>
@@ -152,8 +164,20 @@
         <app-empty-state
           icon="lucideLayers"
           title="No active Decks"
-          description="Every Deck is archived. Restore one from its Deck page, or create a new Deck."
-        />
+          [description]="
+            includeArchived()
+              ? 'Every Deck is archived. Restore one from its Deck page, or create a new Deck.'
+              : 'Every Deck is archived. Turn on Show archived to open one, or create a new Deck.'
+          "
+        >
+          @if (!includeArchived()) {
+            <button hlmBtn variant="outline" type="button" (click)="toggleArchived()">
+              <ng-icon name="lucideArchive" />
+              Show archived
+            </button>
+          }
+          <button hlmBtn type="button" (click)="openCreate()">Create a Deck</button>
+        </app-empty-state>
       }
 
       @if (includeArchived() && archivedDecks().length > 0) {
@@ -167,10 +191,12 @@
               >
                 <div class="flex items-start justify-between gap-2">
                   <div class="min-w-0">
-                    <h3 class="truncate font-semibold tracking-tight">{{ deck.name }}</h3>
+                    <h3 class="truncate font-semibold tracking-tight" [title]="deck.name">
+                      {{ deck.name }}
+                    </h3>
                     <p class="text-sm text-muted-foreground">{{ deck.formatName }}</p>
                   </div>
-                  <span hlmBadge variant="secondary" class="gap-1">
+                  <span hlmBadge variant="secondary" class="shrink-0 gap-1">
                     <ng-icon name="lucideArchive" />
                     archived
                   </span>
