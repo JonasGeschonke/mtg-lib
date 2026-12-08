@@ -509,33 +509,13 @@
           }
         </div>
 
-        <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <p class="text-sm text-muted-foreground">Page {{ result.page }} of {{ totalPages() }}</p>
-          <div class="flex gap-2">
-            <button
-              hlmBtn
-              variant="outline"
-              size="sm"
-              type="button"
-              [disabled]="result.page <= 1"
-              (click)="search(result.page - 1)"
-            >
-              <ng-icon name="lucideChevronLeft" />
-              Previous
-            </button>
-            <button
-              hlmBtn
-              variant="outline"
-              size="sm"
-              type="button"
-              [disabled]="result.page >= totalPages()"
-              (click)="search(result.page + 1)"
-            >
-              Next
-              <ng-icon name="lucideChevronRight" />
-            </button>
-          </div>
-        </div>
+        <app-pagination
+          class="mt-4 gap-3"
+          [page]="result.page"
+          [totalPages]="totalPages()"
+          (previous)="search(result.page - 1)"
+          (next)="search(result.page + 1)"
+        />
       }
     } @else {
       <app-loading-state
