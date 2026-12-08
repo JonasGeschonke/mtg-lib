@@ -52,6 +52,7 @@ import {
   isPresentSlot,
   warningCodeLabel,
 } from '../../../core/decks/deck.service';
+import { DeckCreationWarning, deckCreationWarningLabel } from '../../../core/decks/decklist-create';
 import {
   LocationNode,
   LocationService,
@@ -180,6 +181,7 @@ export class DeckDetailPage {
     () => this.deck()?.slots.some((slot) => slot.copyId !== null) ?? false,
   );
   readonly warnings = computed(() => this.deck()?.warnings ?? []);
+  readonly creationWarnings = computed(() => this.deck()?.creationWarnings ?? []);
   readonly counts = computed(() => this.deck()?.counts ?? null);
   readonly destinationOptions = computed(() =>
     this.locations().filter((location) => location.id !== this._deckId),
@@ -751,6 +753,20 @@ export class DeckDetailPage {
 
   warningLabel(warningCode: Parameters<typeof warningCodeLabel>[0]): string {
     return warningCodeLabel(warningCode);
+  }
+
+  creationWarningLabel(warning: DeckCreationWarning): string {
+    return deckCreationWarningLabel(warning.status);
+  }
+
+  creationWarningCandidates(warning: DeckCreationWarning): string {
+    return warning.candidates
+      .map((candidate) =>
+        candidate.setCodes.length === 0
+          ? candidate.name
+          : `${candidate.name} (${candidate.setCodes.join(', ')})`,
+      )
+      .join(', ');
   }
 
   overlapLabel(slot: DeckSlot): string {

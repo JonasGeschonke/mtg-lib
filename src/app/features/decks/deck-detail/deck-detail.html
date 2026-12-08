@@ -282,6 +282,38 @@
     </div>
 
     <aside class="space-y-4 lg:col-start-2 lg:row-start-2">
+      @if (creationWarnings().length > 0) {
+        <section class="surface-panel p-4">
+          <h2 class="font-semibold tracking-tight">Skipped decklist lines</h2>
+          <p class="mt-1 text-sm text-muted-foreground">
+            These pasted lines were not added as planned Slots. The Deck is still usable; add the
+            Cards yourself once each line is resolved.
+          </p>
+
+          <ul class="mt-4 space-y-3">
+            @for (warning of creationWarnings(); track warning.sourceLine) {
+              <li>
+                <div hlmAlert class="border-amber-600/30 bg-amber-500/10">
+                  <ng-icon name="lucideAlertTriangle" class="text-amber-600" />
+                  <h3 hlmAlertTitle>
+                    {{ creationWarningLabel(warning) }} · line {{ warning.sourceLine }}
+                  </h3>
+                  <p hlmAlertDescription class="mt-1">
+                    <span class="font-medium">{{ warning.original }}</span>
+                    <span class="block">{{ warning.message }}</span>
+                    @if (warning.candidates.length > 0) {
+                      <span class="mt-1 block text-xs">
+                        Candidates: {{ creationWarningCandidates(warning) }}
+                      </span>
+                    }
+                  </p>
+                </div>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
       <section class="surface-panel p-4 text-sm">
         <h2 class="font-semibold tracking-tight">Deck</h2>
         <dl class="mt-3 space-y-2">

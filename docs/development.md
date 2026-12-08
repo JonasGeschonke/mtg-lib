@@ -348,6 +348,14 @@ Printings. Adding a Card more than once is allowed: the duplicate produces a war
 blocking the save. Commanders are designated separately; designating one also ensures it has a
 planned Slot, and a Deck can have at most two commanders.
 
+The New Deck dialog also accepts a pasted decklist. After the review, creating the Deck adds one
+planned Slot per resolved Card with the pasted quantities summed. Short or unowned Cards never
+block creation; they raise a **Create anyway** confirmation that explains the shortfall. Ambiguous,
+unresolved, and unreadable lines are skipped and stored on the Deck, and the Deck page lists them
+with the original line, reason, and candidate Cards so they can be fixed and added later.
+Duplicate Deck names and unsupported Formats are field errors, and creation failures use the
+shared inline error.
+
 Validation is warning-only and runs in `deck_validation(id)` every time a Deck detail loads:
 
 - exactly 100 cards including commanders;

@@ -4,6 +4,8 @@ import { normalizeCondition } from './normalize';
 
 export interface PlaintextEntry {
   readonly sourceLine: number;
+  /** The trimmed original line, kept so a review can show exactly what the user pasted. */
+  readonly sourceText: string;
   readonly quantity: number;
   readonly query: ImportRowQuery;
   readonly warning: string | null;
@@ -122,6 +124,7 @@ export function parsePlaintext(text: string): PlaintextEntry[] {
     if (name === '') {
       entries.push({
         sourceLine,
+        sourceText: trimmed,
         quantity: Math.min(quantity, 1000),
         query: emptyQuery(),
         warning: `Line ${sourceLine} has no Card name.`,
@@ -131,6 +134,7 @@ export function parsePlaintext(text: string): PlaintextEntry[] {
 
     entries.push({
       sourceLine,
+      sourceText: trimmed,
       quantity: Math.min(quantity, 1000),
       query: {
         ...emptyQuery(),
