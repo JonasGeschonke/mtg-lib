@@ -33,20 +33,44 @@
         </button>
       </form>
 
-      <div
-        appFilterGroup="Group by"
-        class="inline-flex self-start rounded-lg border border-border p-1"
-      >
-        @for (option of groupByOptions; track option.value) {
+      <div class="flex flex-wrap items-center gap-2 self-start">
+        <div
+          appFilterGroup="Group by"
+          class="inline-flex rounded-lg border border-border p-1"
+          [class.opacity-50]="view() === 'table'"
+          [attr.title]="view() === 'table' ? 'Grouping applies to the list view' : null"
+        >
+          @for (option of groupByOptions; track option.value) {
+            <button
+              appFilterChip
+              variant="segment"
+              [pressed]="groupBy() === option.value"
+              [disabled]="view() === 'table'"
+              (click)="setGroupBy(option.value)"
+            >
+              {{ option.label }}
+            </button>
+          }
+        </div>
+
+        <div appFilterGroup="View" class="inline-flex rounded-lg border border-border p-1">
           <button
             appFilterChip
             variant="segment"
-            [pressed]="groupBy() === option.value"
-            (click)="setGroupBy(option.value)"
+            [pressed]="view() === 'list'"
+            (click)="setView('list')"
           >
-            {{ option.label }}
+            List
           </button>
-        }
+          <button
+            appFilterChip
+            variant="segment"
+            [pressed]="view() === 'table'"
+            (click)="setView('table')"
+          >
+            Table
+          </button>
+        </div>
       </div>
     </div>
 
@@ -186,7 +210,14 @@
           @if (loading()) {
             <app-inline-busy label="Updating results…" />
           }
-          <p>Grouped by {{ groupBy() }}</p>
+          @if (view() === 'list') {
+            <p>Grouped by {{ groupBy() }}</p>
+          } @else {
+            <p>
+              Sorted by {{ sortLabel() }}
+              {{ sortDirection() === 'asc' ? 'ascending' : 'descending' }}
+            </p>
+          }
         </div>
       </div>
 
@@ -197,94 +228,221 @@
         </p>
       }
 
-      <div class="space-y-4">
-        @for (group of groups(); track group.key) {
-          <section class="overflow-hidden rounded-xl border border-border bg-card">
-            <header
-              class="flex flex-wrap items-center justify-between gap-2 bg-muted/40 px-4 py-2.5"
-            >
-              <div class="min-w-0">
-                <h2 class="truncate font-semibold tracking-tight" [title]="group.label">
-                  {{ group.label }}
-                </h2>
-                @if (group.sublabel) {
-                  <p class="truncate text-xs text-muted-foreground" [title]="group.sublabel">
-                    {{ group.sublabel }}
-                  </p>
-                }
-              </div>
-              <span hlmBadge variant="secondary">
-                {{ group.items.length }}
-                {{ group.items.length === 1 ? 'copy' : 'copies' }}
-              </span>
-            </header>
-
-            <ul class="divide-y divide-border">
-              @for (copy of group.items; track copy.id) {
-                <li class="flex gap-3 p-3">
-                  @if (image(copy); as imageUrl) {
-                    <img
-                      [src]="imageUrl"
-                      [alt]="copy.card.name"
-                      class="h-24 w-16 shrink-0 rounded-md object-cover"
-                      loading="lazy"
-                    />
-                  } @else {
-                    <div
-                      class="grid h-24 w-16 shrink-0 place-items-center rounded-md bg-muted text-[10px] text-muted-foreground"
-                    >
-                      No image
-                    </div>
+      @if (view() === 'list') {
+        <div class="space-y-4">
+          @for (group of groups(); track group.key) {
+            <section class="surface-panel overflow-hidden">
+              <header
+                class="flex flex-wrap items-center justify-between gap-2 bg-muted/40 px-4 py-2.5"
+              >
+                <div class="min-w-0">
+                  <h2 class="truncate font-semibold tracking-tight" [title]="group.label">
+                    {{ group.label }}
+                  </h2>
+                  @if (group.sublabel) {
+                    <p class="truncate text-xs text-muted-foreground" [title]="group.sublabel">
+                      {{ group.sublabel }}
+                    </p>
                   }
+                </div>
+                <span hlmBadge variant="secondary">
+                  {{ group.items.length }}
+                  {{ group.items.length === 1 ? 'copy' : 'copies' }}
+                </span>
+              </header>
 
-                  <div class="min-w-0 flex-1">
-                    <div class="flex flex-wrap items-center gap-2">
+              <ul class="divide-y divide-border">
+                @for (copy of group.items; track copy.id) {
+                  <li class="flex gap-3 p-3">
+                    @if (image(copy); as imageUrl) {
+                      <img
+                        [src]="imageUrl"
+                        [alt]="copy.card.name"
+                        class="h-24 w-16 shrink-0 rounded-md object-cover"
+                        loading="lazy"
+                      />
+                    } @else {
+                      <div
+                        class="grid h-24 w-16 shrink-0 place-items-center rounded-md bg-muted text-[10px] text-muted-foreground"
+                      >
+                        No image
+                      </div>
+                    }
+
+                    <div class="min-w-0 flex-1">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <a
+                          class="font-semibold tracking-tight hover:underline"
+                          [routerLink]="['/collection', copy.id]"
+                        >
+                          {{ copy.card.name }}
+                        </a>
+                        <span hlmBadge variant="outline">{{ copyAttributes(copy) }}</span>
+                        @if (copy.language) {
+                          <span hlmBadge variant="secondary">{{ copy.language }}</span>
+                        }
+                        @if (copy.isProxy) {
+                          <span hlmBadge variant="destructive">Proxy</span>
+                        }
+                        @if (copy.archivedAt) {
+                          <span hlmBadge variant="destructive">Archived</span>
+                        }
+                      </div>
+
+                      <p class="mt-0.5 text-sm text-muted-foreground">
+                        {{ printingLabel(copy) }}
+                      </p>
+
+                      <div
+                        class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
+                      >
+                        <span>{{ copy.location.name }}</span>
+                        @if (copy.custodian.id !== copy.owner.id) {
+                          <span>with {{ copy.custodian.displayName ?? 'another User' }}</span>
+                        }
+                        @if (purchaseLabel(copy); as purchase) {
+                          <span>Bought for {{ purchase }}</span>
+                        }
+                      </div>
+                    </div>
+
+                    <div class="flex items-start">
+                      <a hlmBtn variant="outline" size="sm" [routerLink]="['/collection', copy.id]">
+                        Details
+                      </a>
+                    </div>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+        </div>
+      } @else {
+        <div class="surface-panel overflow-x-auto">
+          <table class="w-full min-w-[64rem] border-collapse text-left text-sm">
+            <caption class="sr-only">
+              Card Copies in your Collection
+            </caption>
+            <thead class="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
+              <tr>
+                <th scope="col" class="px-3 py-2.5" [attr.aria-sort]="ariaSort('name')">
+                  <button
+                    type="button"
+                    data-sort-column="name"
+                    class="inline-flex items-center gap-1 font-medium uppercase tracking-wide transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring"
+                    (click)="sortBy('name')"
+                  >
+                    Card
+                    <ng-icon [name]="sortIcon('name')" class="size-3.5" aria-hidden="true" />
+                  </button>
+                </th>
+                <th scope="col" class="px-3 py-2.5 font-medium">Printing</th>
+                <th scope="col" class="px-3 py-2.5 font-medium">Finish</th>
+                <th scope="col" class="px-3 py-2.5 font-medium">Condition</th>
+                <th scope="col" class="px-3 py-2.5 font-medium">Language</th>
+                <th scope="col" class="px-3 py-2.5" [attr.aria-sort]="ariaSort('location')">
+                  <button
+                    type="button"
+                    data-sort-column="location"
+                    class="inline-flex items-center gap-1 font-medium uppercase tracking-wide transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring"
+                    (click)="sortBy('location')"
+                  >
+                    Location
+                    <ng-icon [name]="sortIcon('location')" class="size-3.5" aria-hidden="true" />
+                  </button>
+                </th>
+                <th scope="col" class="px-3 py-2.5 font-medium">Custodian</th>
+                <th scope="col" class="px-3 py-2.5 font-medium">Status</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              @for (copy of tableRows(); track copy.id) {
+                <ng-container brnHoverCard>
+                  <tr
+                    brnHoverCardTrigger
+                    [showDelay]="previewDelay"
+                    [hideDelay]="0"
+                    [attr.aria-describedby]="'copy-preview-' + copy.id"
+                    tabindex="0"
+                    class="align-top transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
+                  >
+                    <td class="px-3 py-2.5">
                       <a
-                        class="font-semibold tracking-tight hover:underline"
+                        class="font-medium tracking-tight hover:underline"
                         [routerLink]="['/collection', copy.id]"
                       >
                         {{ copy.card.name }}
                       </a>
-                      <span hlmBadge variant="outline">{{ copyAttributes(copy) }}</span>
-                      @if (copy.language) {
-                        <span hlmBadge variant="secondary">{{ copy.language }}</span>
-                      }
+                    </td>
+                    <td class="px-3 py-2.5 text-muted-foreground">
+                      {{ printingSummary(copy) }}
+                    </td>
+                    <td class="px-3 py-2.5">{{ finishLabel(copy) }}</td>
+                    <td class="px-3 py-2.5">{{ conditionLabel(copy) }}</td>
+                    <td class="px-3 py-2.5">{{ languageLabel(copy) }}</td>
+                    <td class="px-3 py-2.5">{{ copy.location.name }}</td>
+                    <td class="px-3 py-2.5">{{ custodianLabel(copy) }}</td>
+                    <td class="px-3 py-2.5">
                       @if (copy.isProxy) {
                         <span hlmBadge variant="destructive">Proxy</span>
                       }
                       @if (copy.archivedAt) {
                         <span hlmBadge variant="destructive">Archived</span>
                       }
-                    </div>
+                      @if (!copy.isProxy && !copy.archivedAt) {
+                        <span class="text-muted-foreground" aria-hidden="true">—</span>
+                      }
+                    </td>
+                  </tr>
 
-                    <p class="mt-0.5 text-sm text-muted-foreground">
-                      {{ printingLabel(copy) }}
-                    </p>
-
+                  <ng-template brnHoverCardContent>
                     <div
-                      class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
+                      [id]="'copy-preview-' + copy.id"
+                      data-copy-preview
+                      role="tooltip"
+                      class="w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-lg"
                     >
-                      <span>{{ copy.location.name }}</span>
-                      @if (copy.custodian.id !== copy.owner.id) {
-                        <span>with {{ copy.custodian.displayName ?? 'another User' }}</span>
+                      @if (image(copy); as imageUrl) {
+                        <img
+                          [src]="imageUrl"
+                          [alt]="copy.card.name + ' card image'"
+                          class="mx-auto mb-3 w-48 rounded-lg border border-border object-cover"
+                        />
+                      } @else {
+                        <div
+                          class="mx-auto mb-3 grid h-48 w-48 place-items-center rounded-lg bg-muted text-xs text-muted-foreground"
+                        >
+                          No image
+                        </div>
                       }
-                      @if (purchaseLabel(copy); as purchase) {
-                        <span>Bought for {{ purchase }}</span>
-                      }
-                    </div>
-                  </div>
 
-                  <div class="flex items-start">
-                    <a hlmBtn variant="outline" size="sm" [routerLink]="['/collection', copy.id]">
-                      Details
-                    </a>
-                  </div>
-                </li>
+                      <h3 class="font-semibold tracking-tight">{{ copy.card.name }}</h3>
+                      <p class="mt-0.5 text-xs text-muted-foreground">
+                        {{ printingLabel(copy) }}
+                      </p>
+
+                      <dl
+                        class="mt-3 grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm"
+                      >
+                        <dt class="text-muted-foreground">Finish</dt>
+                        <dd>{{ finishLabel(copy) }}</dd>
+                        <dt class="text-muted-foreground">Condition</dt>
+                        <dd>{{ conditionLabel(copy) }}</dd>
+                        <dt class="text-muted-foreground">Language</dt>
+                        <dd>{{ languageLabel(copy) }}</dd>
+                        <dt class="text-muted-foreground">Location</dt>
+                        <dd class="break-words">{{ copy.location.name }}</dd>
+                        <dt class="text-muted-foreground">Custodian</dt>
+                        <dd class="break-words">{{ custodianLabel(copy) }}</dd>
+                      </dl>
+                    </div>
+                  </ng-template>
+                </ng-container>
               }
-            </ul>
-          </section>
-        }
-      </div>
+            </tbody>
+          </table>
+        </div>
+      }
     }
   } @else {
     <app-loading-state label="Loading your Collection…" />
