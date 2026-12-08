@@ -254,33 +254,17 @@
             }
           </ul>
 
-          <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <p class="text-sm text-muted-foreground">
-              Page {{ movementPage() }} of {{ movementPages() }}
-            </p>
-            <div class="flex gap-2">
-              <button
-                hlmBtn
-                variant="outline"
-                size="sm"
-                type="button"
-                [disabled]="movementPage() <= 1 || movementsLoading()"
-                (click)="loadMovements(movementPage() - 1)"
-              >
-                Newer
-              </button>
-              <button
-                hlmBtn
-                variant="outline"
-                size="sm"
-                type="button"
-                [disabled]="movementPage() >= movementPages() || movementsLoading()"
-                (click)="loadMovements(movementPage() + 1)"
-              >
-                Older
-              </button>
-            </div>
-          </div>
+          <app-pagination
+            class="mt-3 gap-2"
+            [page]="movementPage()"
+            [totalPages]="movementPages()"
+            previousLabel="Newer"
+            nextLabel="Older"
+            [showIcons]="false"
+            [disabled]="movementsLoading()"
+            (previous)="loadMovements(movementPage() - 1)"
+            (next)="loadMovements(movementPage() + 1)"
+          />
         }
       </section>
     </div>

@@ -43,6 +43,7 @@ import { FieldError } from '../../../shared/ui/field-error/field-error';
 import { InlineError } from '../../../shared/ui/inline-error/inline-error';
 import { LoadingState } from '../../../shared/ui/loading-state/loading-state';
 import { PageHeader } from '../../../shared/ui/page-header/page-header';
+import { Pagination } from '../../../shared/ui/pagination/pagination';
 import { LocationPathPipe } from '../../../shared/ui/location-path/location-path.pipe';
 import { AppSelect } from '../../../shared/ui/select/app-select';
 
@@ -70,6 +71,7 @@ const MOVEMENT_PAGE_SIZE = 10;
     InlineError,
     LoadingState,
     PageHeader,
+    Pagination,
     LocationPathPipe,
     AppSelect,
   ],
