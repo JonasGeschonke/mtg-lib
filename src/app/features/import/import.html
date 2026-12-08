@@ -2,7 +2,13 @@
   title="Import Collection"
   description="Seed your Collection from a ManaBox export, a header-mapped CSV, or a plaintext list. Imports only create Card Copies and can be retried safely."
 >
-  @if (step() !== 'choose') {
+  @if ((step() === 'review' || step() === 'done') && !applying()) {
+    <button hlmBtn variant="ghost" type="button" (click)="backToChoose()">
+      <ng-icon name="lucideArrowLeft" />
+      Back
+    </button>
+  }
+  @if (step() !== 'choose' && step() !== 'applying') {
     <button hlmBtn variant="outline" type="button" (click)="startOver()">
       <ng-icon name="lucideRefreshCw" />
       Start over
@@ -10,8 +16,53 @@
   }
 </app-page-header>
 
+<nav class="mt-6" aria-label="Import progress">
+  <ol class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+    @for (item of steps; track item.id; let index = $index) {
+      <li
+        class="flex items-center gap-2"
+        [attr.aria-current]="index === currentStepIndex() ? 'step' : null"
+      >
+        <span
+          class="flex size-6 items-center justify-center rounded-full border text-xs"
+          [class.border-primary]="index <= currentStepIndex()"
+          [class.bg-primary]="index <= currentStepIndex()"
+          [class.text-primary-foreground]="index <= currentStepIndex()"
+          [class.text-muted-foreground]="index > currentStepIndex()"
+        >
+          @if (index < currentStepIndex()) {
+            <ng-icon name="lucideCheck" aria-hidden="true" class="text-sm" />
+          } @else {
+            {{ index + 1 }}
+          }
+        </span>
+        <span
+          [class.font-medium]="index === currentStepIndex()"
+          [class.text-muted-foreground]="index > currentStepIndex()"
+        >
+          {{ item.label }}
+        </span>
+        @if (index < steps.length - 1) {
+          <span aria-hidden="true" class="ml-1 h-px w-6 bg-border"></span>
+        }
+      </li>
+    }
+  </ol>
+</nav>
+
 @if (errorMessage(); as message) {
-  <app-inline-error class="mt-4" title="Import failed" [message]="message" />
+  <app-inline-error class="mt-4" headingLevel="h2" title="Import failed" [message]="message" />
+}
+
+@if (locationsError(); as message) {
+  <app-error-state
+    class="mt-4"
+    title="Locations could not be loaded"
+    [message]="message"
+    [showRetry]="true"
+    retryLabel="Retry"
+    (retry)="loadLocations()"
+  />
 }
 
 @if (step() === 'choose') {
@@ -65,7 +116,13 @@
             }
             <span class="text-sm text-muted-foreground">{{ rowCount() }} Card Copies</span>
             @if (warningCount() > 0) {
-              <span hlmBadge variant="destructive">{{ warningCount() }} warnings</span>
+              <span
+                hlmBadge
+                variant="outline"
+                class="border-amber-600/40 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+              >
+                {{ warningCount() }} warnings
+              </span>
             }
           </div>
 
@@ -213,7 +270,17 @@
           </div>
         </div>
 
-        <button hlmBtn type="button" [disabled]="!canReview()" (click)="reviewImport()">
+        @if (reviewBlockedReason(); as reason) {
+          <p id="review-import-hint" class="text-sm text-muted-foreground">{{ reason }}</p>
+        }
+
+        <button
+          hlmBtn
+          type="button"
+          [disabled]="!canReview()"
+          [attr.aria-describedby]="reviewBlockedReason() ? 'review-import-hint' : null"
+          (click)="reviewImport()"
+        >
           @if (staging()) {
             <hlm-spinner aria-label="Preparing import" />
           } @else {
@@ -302,14 +369,17 @@
 
         <div class="overflow-x-auto">
           <table class="w-full text-left text-sm">
+            <caption class="sr-only">
+              Unresolved rows
+            </caption>
             <thead class="border-b border-border text-xs uppercase text-muted-foreground">
               <tr>
-                <th class="py-2 pr-3">Row</th>
-                <th class="py-2 pr-3">Name</th>
-                <th class="py-2 pr-3">Set</th>
-                <th class="py-2 pr-3">Collector</th>
-                <th class="py-2 pr-3">Reason</th>
-                <th class="py-2"></th>
+                <th scope="col" class="py-2 pr-3">Row</th>
+                <th scope="col" class="py-2 pr-3">Name</th>
+                <th scope="col" class="py-2 pr-3">Set</th>
+                <th scope="col" class="py-2 pr-3">Collector</th>
+                <th scope="col" class="py-2 pr-3">Reason</th>
+                <th scope="col" class="py-2"><span class="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>
@@ -320,6 +390,7 @@
                     <input
                       hlmInput
                       type="text"
+                      [attr.aria-label]="'Name for row ' + row.rowNumber"
                       [value]="remapDraft(row.rowNumber).name"
                       (input)="updateRemap(row.rowNumber, 'name', $event)"
                     />
@@ -329,6 +400,7 @@
                       hlmInput
                       type="text"
                       class="w-24"
+                      [attr.aria-label]="'Set code for row ' + row.rowNumber"
                       [value]="remapDraft(row.rowNumber).setCode"
                       (input)="updateRemap(row.rowNumber, 'setCode', $event)"
                     />
@@ -338,6 +410,7 @@
                       hlmInput
                       type="text"
                       class="w-24"
+                      [attr.aria-label]="'Collector number for row ' + row.rowNumber"
                       [value]="remapDraft(row.rowNumber).collectorNumber"
                       (input)="updateRemap(row.rowNumber, 'collectorNumber', $event)"
                     />
@@ -349,6 +422,7 @@
                       variant="outline"
                       size="sm"
                       type="button"
+                      class="pointer-coarse:min-h-11"
                       [disabled]="remappingRow() !== null"
                       (click)="remap(row)"
                     >
@@ -374,17 +448,14 @@
             {{ current.rows.length }} rows · {{ resolvedRows().length }} ready to import
           </p>
         </div>
-        <button
-          hlmBtn
-          type="button"
-          [disabled]="applying() || (resolvedRows().length === 0 && current.counts.imported === 0)"
-          (click)="applyImport()"
-        >
+        <button hlmBtn type="button" [disabled]="!canSubmitReview()" (click)="primaryAction()">
           <ng-icon name="lucideUpload" />
           @if (resolvedRows().length > 0) {
             Import {{ resolvedRows().length }} Card Copies
-          } @else {
+          } @else if (hasStoredSummary()) {
             View import summary
+          } @else {
+            Nothing to import
           }
         </button>
       </div>
@@ -392,14 +463,17 @@
       @if (resolvedRows().length > 0) {
         <div class="overflow-x-auto">
           <table class="w-full text-left text-sm">
+            <caption class="sr-only">
+              Resolved rows
+            </caption>
             <thead class="border-b border-border text-xs uppercase text-muted-foreground">
               <tr>
-                <th class="py-2 pr-3">Row</th>
-                <th class="py-2 pr-3">Card</th>
-                <th class="py-2 pr-3">Printing</th>
-                <th class="py-2 pr-3">Attributes</th>
-                <th class="py-2 pr-3">Matches</th>
-                <th class="py-2">Status</th>
+                <th scope="col" class="py-2 pr-3">Row</th>
+                <th scope="col" class="py-2 pr-3">Card</th>
+                <th scope="col" class="py-2 pr-3">Printing</th>
+                <th scope="col" class="py-2 pr-3">Attributes</th>
+                <th scope="col" class="py-2 pr-3">Matches</th>
+                <th scope="col" class="py-2">Status</th>
               </tr>
             </thead>
             <tbody>
@@ -456,8 +530,13 @@
     <p class="text-sm text-muted-foreground">
       Creating Card Copies and Locations. Keep this page open until the summary appears.
     </p>
-    <div class="h-2 overflow-hidden rounded-full bg-muted">
-      <div class="h-full w-1/3 animate-pulse rounded-full bg-primary"></div>
+    <div
+      class="h-2 overflow-hidden rounded-full bg-muted"
+      role="progressbar"
+      aria-label="Import progress"
+      aria-valuetext="Import progress is indeterminate"
+    >
+      <div class="h-full w-full animate-pulse rounded-full bg-primary"></div>
     </div>
     <div class="flex items-center gap-2 text-sm text-muted-foreground">
       <hlm-spinner aria-label="Applying import" />
@@ -528,7 +607,7 @@
     @if (result.unresolvedRows.length > 0) {
       <section class="space-y-3 rounded-xl border border-border bg-card p-4">
         <div class="flex items-center gap-2">
-          <ng-icon name="lucideAlertTriangle" class="text-destructive" />
+          <ng-icon name="lucideAlertTriangle" class="text-amber-600" aria-hidden="true" />
           <h2 class="text-lg font-semibold">Unresolved rows</h2>
         </div>
         <p class="text-sm text-muted-foreground">
@@ -536,13 +615,16 @@
         </p>
         <div class="overflow-x-auto">
           <table class="w-full text-left text-sm">
+            <caption class="sr-only">
+              Unresolved rows
+            </caption>
             <thead class="border-b border-border text-xs uppercase text-muted-foreground">
               <tr>
-                <th class="py-2 pr-3">Row</th>
-                <th class="py-2 pr-3">Name</th>
-                <th class="py-2 pr-3">Set</th>
-                <th class="py-2 pr-3">Collector</th>
-                <th class="py-2">Reason</th>
+                <th scope="col" class="py-2 pr-3">Row</th>
+                <th scope="col" class="py-2 pr-3">Name</th>
+                <th scope="col" class="py-2 pr-3">Set</th>
+                <th scope="col" class="py-2 pr-3">Collector</th>
+                <th scope="col" class="py-2">Reason</th>
               </tr>
             </thead>
             <tbody>
@@ -566,11 +648,14 @@
         <h2 class="text-lg font-semibold">Rows with errors</h2>
         <div class="overflow-x-auto">
           <table class="w-full text-left text-sm">
+            <caption class="sr-only">
+              Rows with errors
+            </caption>
             <thead class="border-b border-border text-xs uppercase text-muted-foreground">
               <tr>
-                <th class="py-2 pr-3">Row</th>
-                <th class="py-2 pr-3">Name</th>
-                <th class="py-2">Reason</th>
+                <th scope="col" class="py-2 pr-3">Row</th>
+                <th scope="col" class="py-2 pr-3">Name</th>
+                <th scope="col" class="py-2">Reason</th>
               </tr>
             </thead>
             <tbody>
