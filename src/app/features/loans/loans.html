@@ -3,11 +3,11 @@
   description="Card Copies lent between Users. Custody moves with the Loan; ownership never changes."
 >
   <button hlmBtn variant="outline" type="button" (click)="reset()">
-    <ng-icon name="lucideX" />
+    <ng-icon name="lucideX" aria-hidden="true" />
     Reset filters
   </button>
   <button hlmBtn type="button" (click)="openCreate()">
-    <ng-icon name="lucidePlus" />
+    <ng-icon name="lucidePlus" aria-hidden="true" />
     New Loan
   </button>
 </app-page-header>
@@ -57,7 +57,7 @@
     </div>
 
     <button hlmBtn type="submit">
-      <ng-icon name="lucideSearch" />
+      <ng-icon name="lucideSearch" aria-hidden="true" />
       Search
     </button>
   </form>
@@ -74,16 +74,39 @@
       (retry)="load()"
     />
   } @else if (loans().length === 0) {
-    <app-empty-state
-      icon="lucideHandshake"
-      title="No Loans match"
-      description="Lend Card Copies to another User to move them out of your binder without changing their Owner. Returned Loans stay in the history."
-    />
+    @if (hasActiveFilters()) {
+      <app-empty-state
+        icon="lucideHandshake"
+        title="No Loans match"
+        description="No Loans match the current filters. Clear them to see every Loan, or lend Card Copies to another User now."
+      >
+        <button hlmBtn variant="outline" type="button" (click)="reset()">Clear filters</button>
+        <button hlmBtn type="button" (click)="openCreate()">
+          <ng-icon name="lucidePlus" aria-hidden="true" />
+          Record a Loan
+        </button>
+      </app-empty-state>
+    } @else {
+      <app-empty-state
+        icon="lucideHandshake"
+        title="No Loans yet"
+        description="Lend Card Copies to another User to move them out of your binder without changing their Owner. Returned Loans stay in the history."
+      >
+        <button hlmBtn type="button" (click)="openCreate()">
+          <ng-icon name="lucidePlus" aria-hidden="true" />
+          Record a Loan
+        </button>
+      </app-empty-state>
+    }
   } @else {
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
       <p class="text-sm text-muted-foreground">
-        {{ total() }} {{ total() === 1 ? 'Loan' : 'Loans' }} · {{ stateLabel(filters().state) }} ·
-        {{ roleLabel(filters().role) }}
+        @if (truncated()) {
+          Showing the first {{ loans().length }} of {{ total() }} Loans
+        } @else {
+          {{ total() }} {{ total() === 1 ? 'Loan' : 'Loans' }}
+        }
+        · {{ stateLabel(filters().state) }} · {{ roleLabel(filters().role) }}
       </p>
     </div>
 
@@ -92,7 +115,7 @@
         <li>
           <a
             [routerLink]="['/loans', loan.id]"
-            class="block rounded-xl border border-border bg-card p-4 transition-colors hover:bg-muted/40"
+            class="block rounded-xl border border-border bg-card p-4 transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring"
           >
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div class="min-w-0">
@@ -103,11 +126,24 @@
                   <span hlmBadge variant="outline" class="max-w-full">
                     <span class="min-w-0 truncate">{{ loanLabel(loan) }}</span>
                   </span>
-                  <ng-icon name="lucideArrowLeftRight" class="text-muted-foreground" />
-                  <p class="font-semibold">
-                    {{ loan.owner.displayName ?? 'Unknown User' }}
-                    <span class="text-muted-foreground">→</span>
-                    {{ loan.custodian.displayName ?? 'Unknown User' }}
+                  <p class="flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
+                    <span class="text-xs font-normal uppercase tracking-wide text-muted-foreground">
+                      Owner
+                    </span>
+                    <span class="font-semibold">
+                      {{ loan.owner.displayName ?? 'Unknown User' }}
+                    </span>
+                    <ng-icon
+                      name="lucideArrowLeftRight"
+                      class="self-center text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <span class="text-xs font-normal uppercase tracking-wide text-muted-foreground">
+                      Custodian
+                    </span>
+                    <span class="font-semibold">
+                      {{ loan.custodian.displayName ?? 'Unknown User' }}
+                    </span>
                   </p>
                 </div>
                 <p class="mt-1 text-sm text-muted-foreground">
@@ -128,13 +164,16 @@
             </div>
 
             <div class="mt-3 flex flex-wrap gap-1.5">
-              @for (item of loan.items; track item.copyId) {
+              @for (item of loan.items.slice(0, rowItemLimit); track item.copyId) {
                 <span hlmBadge [variant]="item.returnedAt ? 'outline' : 'secondary'">
                   {{ item.cardName }}
                   @if (item.returnedAt) {
                     <span class="text-muted-foreground">· returned</span>
                   }
                 </span>
+              }
+              @if (loan.items.length > rowItemLimit) {
+                <span hlmBadge variant="outline">+{{ loan.items.length - rowItemLimit }} more</span>
               }
             </div>
 
@@ -244,16 +283,28 @@
             <hlm-spinner aria-label="Loading Card Copies" />
             Loading Card Copies…
           </div>
+        } @else if (optionsError(); as message) {
+          <app-inline-error
+            title="Options could not be loaded"
+            [message]="message"
+            [showRetry]="true"
+            (retry)="loadOptions()"
+          />
         } @else if (filteredCopies().length === 0) {
           <p
             class="rounded-md border border-border bg-muted/30 px-3 py-6 text-center text-sm text-muted-foreground"
           >
-            No Card Copies are available to lend. A Card Copy must be active, currently with you,
-            and not already on a Loan.
+            @if (loanableCopies().length === 0) {
+              No Card Copies are available to lend. A Card Copy must be active, currently with you,
+              and not already on a Loan.
+            } @else {
+              No Card Copies match “{{ copyQuery() }}”. Clear the filter to see your lendable Card
+              Copies.
+            }
           </p>
         } @else {
           <ul class="divide-y divide-border rounded-md border border-border">
-            @for (copy of filteredCopies(); track copy.id) {
+            @for (copy of visibleCopies(); track copy.id) {
               <li>
                 <label class="flex cursor-pointer items-start gap-3 px-3 py-2.5 hover:bg-muted/40">
                   <input
@@ -272,6 +323,11 @@
               </li>
             }
           </ul>
+          @if (filteredCopies().length > visibleCopies().length) {
+            <button hlmBtn variant="outline" size="sm" type="button" (click)="revealAllCopies()">
+              Show all {{ filteredCopies().length }} Card Copies
+            </button>
+          }
         }
 
         <div class="space-y-2">
@@ -292,7 +348,7 @@
           @if (submitting()) {
             <hlm-spinner aria-label="Recording Loan" />
           }
-          <ng-icon name="lucideHandshake" />
+          <ng-icon name="lucideHandshake" aria-hidden="true" />
           {{ submitting() ? 'Recording…' : 'Record Loan' }}
         </button>
       </hlm-dialog-footer>

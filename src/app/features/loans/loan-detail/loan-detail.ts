@@ -32,6 +32,7 @@ import {
   loanDirectionLabel,
 } from '../../../core/loans/loan.service';
 import { LocationNode, LocationService } from '../../../core/locations/location.service';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 import { ErrorState } from '../../../shared/ui/error-state/error-state';
 import { InlineError } from '../../../shared/ui/inline-error/inline-error';
 import { LoadingState } from '../../../shared/ui/loading-state/loading-state';
@@ -51,6 +52,7 @@ import { AppSelect } from '../../../shared/ui/select/app-select';
     HlmDialogImports,
     HlmLabelImports,
     HlmSpinnerImports,
+    EmptyState,
     ErrorState,
     InlineError,
     LoadingState,
@@ -76,6 +78,7 @@ export class LoanDetailPage {
   readonly loan = signal<LoanDetail | null>(null);
   readonly locations = signal<LocationNode[]>([]);
   readonly loading = signal(true);
+  readonly notFound = signal(false);
   readonly errorMessage = signal<string | null>(null);
   readonly returnSubmitting = signal(false);
   readonly returnError = signal<string | null>(null);
@@ -107,13 +110,14 @@ export class LoanDetailPage {
 
   async load(): Promise<void> {
     this.loading.set(true);
+    this.notFound.set(false);
     this.errorMessage.set(null);
 
     try {
       const loan = await this._loans.getLoan(this._loanId);
 
       if (loan === null) {
-        this.errorMessage.set('This Loan does not exist.');
+        this.notFound.set(true);
         return;
       }
 
