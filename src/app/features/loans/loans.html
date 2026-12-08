@@ -157,9 +157,7 @@
 
       <div class="max-h-[70vh] space-y-4 overflow-y-auto py-2 pe-1">
         @if (formError(); as message) {
-          <p class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
-            {{ message }}
-          </p>
+          <app-inline-error title="Loan not created" [message]="message" />
         }
 
         <div class="grid gap-4 sm:grid-cols-2">
@@ -169,12 +167,26 @@
               id="loan-borrower"
               class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
               [formControl]="form.controls.borrowerId"
+              [attr.aria-invalid]="
+                form.controls.borrowerId.touched && form.controls.borrowerId.invalid
+              "
+              [attr.aria-describedby]="
+                form.controls.borrowerId.touched && form.controls.borrowerId.invalid
+                  ? 'loan-borrower-error'
+                  : null
+              "
             >
               <option value="">Choose a User</option>
               @for (person of borrowerOptions(); track person.id) {
                 <option [value]="person.id">{{ person.displayName ?? person.id }}</option>
               }
             </select>
+            @if (form.controls.borrowerId.touched && form.controls.borrowerId.invalid) {
+              <app-field-error
+                id="loan-borrower-error"
+                message="Choose the User borrowing the Card Copies."
+              />
+            }
           </div>
 
           <div class="space-y-2">
@@ -183,12 +195,26 @@
               id="loan-destination"
               class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
               [formControl]="form.controls.destinationId"
+              [attr.aria-invalid]="
+                form.controls.destinationId.touched && form.controls.destinationId.invalid
+              "
+              [attr.aria-describedby]="
+                form.controls.destinationId.touched && form.controls.destinationId.invalid
+                  ? 'loan-destination-error'
+                  : null
+              "
             >
               <option value="">Choose a Location</option>
               @for (location of locations(); track location.id) {
                 <option [value]="location.id">{{ location.name }}</option>
               }
             </select>
+            @if (form.controls.destinationId.touched && form.controls.destinationId.invalid) {
+              <app-field-error
+                id="loan-destination-error"
+                message="Choose where the borrowed Card Copies will live."
+              />
+            }
           </div>
         </div>
 

@@ -33,6 +33,7 @@ import {
 } from '../../../core/loans/loan.service';
 import { LocationNode, LocationService } from '../../../core/locations/location.service';
 import { ErrorState } from '../../../shared/ui/error-state/error-state';
+import { InlineError } from '../../../shared/ui/inline-error/inline-error';
 import { LoadingState } from '../../../shared/ui/loading-state/loading-state';
 import { PageHeader } from '../../../shared/ui/page-header/page-header';
 
@@ -49,6 +50,7 @@ import { PageHeader } from '../../../shared/ui/page-header/page-header';
     HlmLabelImports,
     HlmSpinnerImports,
     ErrorState,
+    InlineError,
     LoadingState,
     PageHeader,
   ],

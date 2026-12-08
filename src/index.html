@@ -11,6 +11,22 @@
     />
     <meta name="theme-color" content="#fafaf9" />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <script>
+      // Apply the stored/system theme before the app boots to avoid a flash.
+      // Keep the storage key in sync with ThemeService (src/app/core/theme).
+      (() => {
+        try {
+          const stored = localStorage.getItem('mtg-lib.theme');
+          const dark =
+            stored === 'dark' ||
+            (stored !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.classList.toggle('dark', dark);
+          document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+        } catch {
+          // Storage unavailable; ThemeService still applies the theme after boot.
+        }
+      })();
+    </script>
   </head>
   <body>
     <app-root></app-root>
