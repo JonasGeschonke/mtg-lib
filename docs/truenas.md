@@ -258,18 +258,35 @@ cd /mnt/tank/apps/mtg-lib/deploy/truenas
 ```
 
 `render-for-truenas.sh` runs `docker compose config` and writes `truenas-app.yaml` with every
-variable resolved to a literal value. In TrueNAS:
+variable resolved to a literal value. By default it removes the `app` service's
+`image: mtg-lib:local` line. That tag is not in a registry, and TrueNAS pulls image references
+before starting; leaving it in causes `pull access denied for mtg-lib`. With the line removed,
+TrueNAS builds the app from the absolute `build.context` in the rendered file instead.
+
+In TrueNAS:
 
 1. Open **Apps → Discover → Install via YAML**.
 2. Set the app **Name** to a value TrueNAS accepts: lowercase letters, digits, and hyphens only,
    starting with a letter and ending with a letter or digit. Use `mtg-lib`. Names such as
    `MTG-Lib`, `mtg_lib`, `mtg lib`, and `mtg-lib.` are rejected before the YAML is parsed.
 3. Paste the contents of `truenas-app.yaml` into **Custom Config**.
-4. Set `APP_IMAGE` to an image the TrueNAS Docker daemon can build or pull. Building through the
-   UI is possible with an absolute build context, but running `docker compose build app` over SSH
-   is more predictable. Otherwise push the image to a registry and use that reference.
-5. Do not enable the `studio` or `tools` profiles from the UI unless you have also supplied their
+4. Do not enable the `studio` or `tools` profiles from the UI unless you have also supplied their
    variables and host paths.
+
+If you prefer to pull a prebuilt image instead of building in the UI, push `mtg-lib` to a registry,
+set `APP_IMAGE` to that reference in `.env`, and render with `--keep-app-image`:
+
+```bash
+./render-for-truenas.sh --keep-app-image
+```
+
+Building on the NAS over SSH also works and is useful for catching build errors before the UI
+install:
+
+```bash
+cd /mnt/tank/apps/mtg-lib/deploy/truenas
+docker compose build app
+```
 
 `truenas-app.yaml` contains real secrets. It is gitignored, but treat it like `.env`.
 
@@ -391,6 +408,23 @@ without a fresh backup.
 
 ## Troubleshooting
 
+### TrueNAS build shows "current commit information was not captured"
+
+That is a Docker Buildx warning. It appears when Buildx cannot read Git metadata from the build
+context (for example, the checkout has no `.git` directory, or `git` is unavailable to the build
+client). It does not fail the build by itself. Run the build over SSH to see the real error:
+
+```bash
+cd /mnt/tank/apps/mtg-lib/deploy/truenas
+docker compose build --progress plain app
+```
+
+If you are using the rendered file, use that file instead:
+
+```bash
+docker compose -f truenas-app.yaml build --progress plain app
+```
+
 ### A failed TrueNAS custom app cannot be removed
 
 The Apps UI reports `Failed 'down' action` when the stored Compose file itself is invalid or
@@ -448,6 +482,50 @@ user's browser, not just from another container.
 The functions service uses `SUPABASE_URL=http://gateway:8000`, not the public LAN URL, to avoid
 hairpin NAT. Do not change it to `PUBLIC_HOST`. The app in the browser, by contrast, must use the
 public LAN URL.
+
+### Auth is unhealthy: `password authentication failed for user "supabase_auth_admin"`
+
+The first-boot role passwords are written by `db/roles.sql` only when the database volume is
+empty. If the volume survived from an earlier attempt, or if `.env` was re-rendered with a new
+`POSTGRES_PASSWORD`, the database still has the old password and Auth cannot connect.
+
+On a failed first install, remove the database volume and start over:
+
+```bash
+cd /mnt/tank/apps/mtg-lib/deploy/truenas
+
+# Make sure the rendered file is current and mounts the real roles.sql:
+./render-for-truenas.sh
+grep -n 'roles.sql' truenas-app.yaml
+
+sudo docker compose -p ix-mtg-lib -f truenas-app.yaml down -v
+sudo docker volume ls | grep ix-mtg-lib
+```
+
+The second command should print nothing for `ix-mtg-lib_db-data` or `mtg-lib_db-data`. Reinstall
+from the UI. `-v` deletes the database, so do this only when the instance has no data you need.
+
+If the volumes are still reported as "Resource is still in use", a container is still attached.
+Find and remove the leftover containers first:
+
+```bash
+sudo docker ps -a --filter volume=mtg-lib_db-data
+sudo docker ps -a --filter volume=mtg-lib_deno-cache
+
+# Remove the stopped/running leftovers for this app:
+sudo docker ps -aq --filter name=ix-mtg-lib | xargs -r sudo docker rm -f
+
+sudo docker volume rm mtg-lib_db-data mtg-lib_deno-cache
+sudo docker network rm mtg-lib_default
+```
+
+If you are fixing an instance with real data, do not delete the volume. Instead, set the role
+password directly using the `POSTGRES_PASSWORD` from the rendered YAML:
+
+```bash
+sudo docker exec ix-mtg-lib-db-1 psql -U postgres -c \
+  "alter user supabase_auth_admin with password 'the-postgres-password';"
+```
 
 ### Postgres password changed but Auth still fails
 
