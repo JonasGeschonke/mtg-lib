@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import type { CardCondition, CardFinish } from '../catalog/catalog-search.service';
 import { SupabaseService } from '../supabase/supabase.service';
+import type { DeckCreationSlot, DeckCreationWarning } from './decklist-create';
 
 export type DeckFormat = 'commander';
 export type DeckSlotState = 'planned' | 'assigned';
@@ -124,6 +125,8 @@ export interface DeckDetail {
   readonly slots: DeckSlot[];
   readonly commanders: DeckCommander[];
   readonly warnings: DeckWarning[];
+  /** Pasted lines that could not become Slots when the Deck was created, kept for later fixes. */
+  readonly creationWarnings: DeckCreationWarning[];
   readonly counts: DeckCounts;
 }
 
@@ -202,6 +205,7 @@ export class DeckService {
     readonly name: string;
     readonly format: DeckFormat;
     readonly notes: string | null;
+    readonly creationWarnings?: readonly DeckCreationWarning[];
   }): Promise<DeckDetail> {
     const name = input.name.trim();
     if (name.length === 0) {
@@ -212,6 +216,7 @@ export class DeckService {
       deck_name: name,
       deck_format: input.format,
       deck_notes: input.notes,
+      deck_creation_warnings: [...(input.creationWarnings ?? [])],
     });
 
     if (error !== null) {
@@ -219,6 +224,42 @@ export class DeckService {
     }
 
     return data as DeckDetail;
+  }
+
+  /**
+   * Creates a Deck from a reviewed pasted decklist, then adds one planned Slot per resolved
+   * Card. Lines that did not resolve travel with the Deck so its page can show them later.
+   */
+  async createDeckFromReview(input: {
+    readonly name: string;
+    readonly format: DeckFormat;
+    readonly notes: string | null;
+    readonly slots: readonly DeckCreationSlot[];
+    readonly warnings: readonly DeckCreationWarning[];
+  }): Promise<DeckDetail> {
+    let deck = await this.createDeck({
+      name: input.name,
+      format: input.format,
+      notes: input.notes,
+      creationWarnings: input.warnings,
+    });
+
+    for (const slot of input.slots) {
+      let remaining = Math.max(1, Math.trunc(slot.quantity));
+
+      // add_deck_slots caps one call at 99; split larger totals so no parsed quantity is lost.
+      try {
+        while (remaining > 0) {
+          const quantity = Math.min(99, remaining);
+          deck = await this.addSlots(deck.id, slot.cardId, quantity);
+          remaining -= quantity;
+        }
+      } catch (error) {
+        throw new DeckCreationIncompleteError(deck, error);
+      }
+    }
+
+    return deck;
   }
 
   async updateDeck(
@@ -380,6 +421,20 @@ export class DeckService {
 /** A Slot is physically present once a Card Copy is assigned to it. */
 export function isPresentSlot(slot: DeckSlot): boolean {
   return slot.state === 'assigned' && slot.copyId !== null;
+}
+
+/** The Deck exists, but not every planned Slot from the review could be added. */
+export class DeckCreationIncompleteError extends Error {
+  constructor(
+    readonly deck: DeckDetail,
+    cause: unknown,
+  ) {
+    super(
+      `The Deck "${deck.name}" was created, but some planned Cards could not be added. Open the Deck to finish adding them.`,
+      { cause },
+    );
+    this.name = 'DeckCreationIncompleteError';
+  }
 }
 
 /** Physical copy summary for the Deck page, such as "CMR · 12 · foil · LP". */

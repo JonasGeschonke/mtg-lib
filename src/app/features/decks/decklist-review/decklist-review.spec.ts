@@ -10,6 +10,7 @@ import { DecklistReviewComponent } from './decklist-review';
 function makeLine(overrides: Partial<DecklistReviewLine> = {}): DecklistReviewLine {
   return {
     sourceLine: 1,
+    sourceText: '1 Sol Ring',
     quantity: 1,
     name: 'Sol Ring',
     setCode: null,

@@ -1,6 +1,6 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { DeckSummary, DeckService } from '../../core/decks/deck.service';
 import { DecklistReview, DecklistReviewLine } from '../../core/decks/decklist-review';
 import { DecklistReviewService } from '../../core/decks/decklist-review.service';
@@ -30,6 +30,7 @@ function makeDeck(overrides: Partial<DeckSummary> = {}): DeckSummary {
 function makeLine(overrides: Partial<DecklistReviewLine> = {}): DecklistReviewLine {
   return {
     sourceLine: 1,
+    sourceText: '4 Sol Ring',
     quantity: 4,
     name: 'Sol Ring',
     setCode: null,
@@ -59,9 +60,19 @@ function makeReview(lines: readonly DecklistReviewLine[] = [makeLine()]): Deckli
       ambiguousLines: lines.filter((line) => line.status === 'ambiguous').length,
       unresolvedLines: lines.filter((line) => line.status === 'unresolved').length,
       unreadableLines: lines.filter((line) => line.status === 'unreadable').length,
-      unownedCopies: 0,
-      shortCopies: 0,
-      missingCopies: 0,
+      unownedCopies: lines
+        .filter((line) => line.status === 'unowned')
+        .reduce((total, line) => total + line.quantity, 0),
+      shortCopies: lines
+        .filter((line) => line.status === 'short')
+        .reduce((total, line) => total + line.shortBy, 0),
+      missingCopies:
+        lines
+          .filter((line) => line.status === 'short')
+          .reduce((total, line) => total + line.shortBy, 0) +
+        lines
+          .filter((line) => line.status === 'unowned')
+          .reduce((total, line) => total + line.quantity, 0),
     },
   };
 }
@@ -74,6 +85,7 @@ function makeHarness(options: HarnessOptions = {}) {
   const decks = {
     listDecks: vi.fn().mockResolvedValue([makeDeck()]),
     createDeck: vi.fn(),
+    createDeckFromReview: vi.fn().mockResolvedValue({ id: 'deck-new', name: 'New Deck' }),
   };
   const reviewer = {
     review: options.reviewDecklist ?? vi.fn().mockResolvedValue(makeReview()),
@@ -174,6 +186,106 @@ describe('Decks paste-decklist mode', () => {
     // Enter in the shared form must not fall through to the empty-deck create path.
     await component.create();
     expect(decks.createDeck).not.toHaveBeenCalled();
+  });
+
+  it('confirms short and unowned lines, then creates the Deck and its Slots', async () => {
+    const reviewDecklist = vi.fn().mockResolvedValue(
+      makeReview([
+        makeLine({ sourceLine: 1, quantity: 4, status: 'short', shortBy: 2 }),
+        makeLine({ sourceLine: 2, quantity: 2, status: 'covered', sourceText: '2 Sol Ring' }),
+        makeLine({
+          sourceLine: 3,
+          quantity: 1,
+          name: 'Forest',
+          status: 'ambiguous',
+          cardId: null,
+          cardName: null,
+          shortBy: 1,
+          sourceText: '1 Forest',
+          candidates: [{ cardId: 'forest-a', name: 'Forest', setCodes: ['LEB'] }],
+        }),
+        makeLine({
+          sourceLine: 4,
+          quantity: 2,
+          name: null,
+          status: 'unreadable',
+          cardId: null,
+          cardName: null,
+          shortBy: 2,
+          sourceText: '2 (CMR) 1',
+          warning: 'Line 4 has no Card name.',
+        }),
+      ]),
+    );
+    const { fixture, component, query, buttonByText, decks } = await render({ reviewDecklist });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    component.openCreate();
+    fixture.detectChanges();
+    buttonByText('Paste decklist')?.click();
+    fixture.detectChanges();
+
+    component.form.controls.name.setValue('Atraxa Counter Tribal');
+    const paste = query<HTMLTextAreaElement>('#decklist-paste');
+    paste.value = '4 Sol Ring\n2 Sol Ring\n1 Forest\n2 (CMR) 1';
+    paste.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    buttonByText('Review decklist')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    buttonByText('Create Deck')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(document.body.textContent).toContain('Create this Deck anyway?');
+    expect(document.body.textContent).toContain('Sol Ring — 2 of 4 short');
+    expect(decks.createDeckFromReview).not.toHaveBeenCalled();
+
+    buttonByText('Create anyway')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(decks.createDeckFromReview).toHaveBeenCalledWith({
+      name: 'Atraxa Counter Tribal',
+      format: 'commander',
+      notes: null,
+      slots: [{ cardId: 'sol-ring', quantity: 6 }],
+      warnings: [
+        expect.objectContaining({ sourceLine: 3, status: 'ambiguous', original: '1 Forest' }),
+        expect.objectContaining({ sourceLine: 4, status: 'unreadable', original: '2 (CMR) 1' }),
+      ],
+    });
+    expect(navigate).toHaveBeenCalledWith(['/decks', 'deck-new']);
+  });
+
+  it('rejects a duplicate Deck name with a field error', async () => {
+    const reviewDecklist = vi.fn().mockResolvedValue(makeReview());
+    const { fixture, component, query, buttonByText, decks } = await render({ reviewDecklist });
+
+    component.openCreate();
+    fixture.detectChanges();
+    buttonByText('Paste decklist')?.click();
+    fixture.detectChanges();
+
+    component.form.controls.name.setValue('Existing Deck');
+    const paste = query<HTMLTextAreaElement>('#decklist-paste');
+    paste.value = '4 Sol Ring';
+    paste.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    buttonByText('Review decklist')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    buttonByText('Create Deck')?.click();
+    fixture.detectChanges();
+
+    expect(query('#deck-name-error').textContent).toContain(
+      'A Deck with this name already exists.',
+    );
+    expect(decks.createDeckFromReview).not.toHaveBeenCalled();
   });
 
   it('shows the catalog preparing state while the index warms', async () => {

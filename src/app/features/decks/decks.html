@@ -59,13 +59,21 @@
             type="text"
             formControlName="name"
             placeholder="Atraxa Counter Tribal"
+            (input)="onNameInput()"
             [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid"
             [attr.aria-describedby]="
               form.controls.name.touched && form.controls.name.invalid ? 'deck-name-error' : null
             "
           />
           @if (form.controls.name.touched && form.controls.name.invalid) {
-            <app-field-error id="deck-name-error" message="A Deck needs a name." />
+            <app-field-error
+              id="deck-name-error"
+              [message]="
+                form.controls.name.hasError('duplicateName')
+                  ? 'A Deck with this name already exists.'
+                  : 'A Deck needs a name.'
+              "
+            />
           }
         </div>
 
@@ -88,7 +96,14 @@
             }
           </select>
           @if (form.controls.format.touched && form.controls.format.invalid) {
-            <app-field-error id="deck-format-error" message="Choose a Format." />
+            <app-field-error
+              id="deck-format-error"
+              [message]="
+                form.controls.format.hasError('invalidFormat')
+                  ? 'Choose a supported Format.'
+                  : 'Choose a Format.'
+              "
+            />
           }
         </div>
 
@@ -145,17 +160,74 @@
             {{ submitting() ? 'Creating…' : 'Create Deck' }}
           </button>
         } @else {
-          <button hlmBtn type="button" [disabled]="reviewing()" (click)="reviewPasted()">
+          <button
+            hlmBtn
+            type="button"
+            [disabled]="reviewing() || submitting()"
+            (click)="reviewPasted()"
+          >
             @if (reviewing()) {
               <hlm-spinner aria-label="Reviewing decklist" />
             }
             {{ reviewing() ? 'Reviewing…' : review() ? 'Review again' : 'Review decklist' }}
           </button>
+          @if (review(); as reviewed) {
+            <button
+              hlmBtn
+              type="button"
+              [disabled]="submitting() || reviewing()"
+              (click)="requestCreateFromReview()"
+            >
+              @if (submitting()) {
+                <hlm-spinner aria-label="Creating Deck" />
+              }
+              {{ submitting() ? 'Creating…' : 'Create Deck' }}
+            </button>
+          }
         }
       </hlm-dialog-footer>
     </form>
   </hlm-dialog-content>
 </hlm-dialog>
+
+<hlm-alert-dialog #confirmCreateDialog="hlmAlertDialog">
+  <hlm-alert-dialog-content *hlmAlertDialogPortal="let ctx" size="sm">
+    <hlm-alert-dialog-header>
+      <h2 hlmAlertDialogTitle>Create this Deck anyway?</h2>
+      <p hlmAlertDialogDescription>
+        Some Cards are short or not in your Collection. Coverage is advisory: creating the Deck
+        still plans every resolved Card, and no Card Copies are assigned.
+      </p>
+    </hlm-alert-dialog-header>
+
+    <ul class="space-y-1 py-2 text-sm">
+      @for (shortfall of shortfallSummary(); track $index) {
+        <li class="rounded-md border border-amber-600/30 bg-amber-500/10 px-3 py-2">
+          {{ shortfall }}
+        </li>
+      }
+    </ul>
+
+    @if (formError(); as message) {
+      <app-inline-error title="Deck not created" [message]="message" />
+    }
+
+    <hlm-alert-dialog-footer>
+      <button hlmAlertDialogCancel type="button">Cancel</button>
+      <button
+        hlmAlertDialogAction
+        type="button"
+        [disabled]="submitting()"
+        (click)="createFromReview()"
+      >
+        @if (submitting()) {
+          <hlm-spinner aria-label="Creating Deck" />
+        }
+        {{ submitting() ? 'Creating…' : 'Create anyway' }}
+      </button>
+    </hlm-alert-dialog-footer>
+  </hlm-alert-dialog-content>
+</hlm-alert-dialog>
 
 <div class="mt-6">
   @if (loading()) {

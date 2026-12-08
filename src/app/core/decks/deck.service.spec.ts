@@ -63,6 +63,90 @@ describe('DeckService', () => {
       deck_name: 'Test Deck',
       deck_format: 'commander',
       deck_notes: null,
+      deck_creation_warnings: [],
+    });
+  });
+
+  it('creates a Deck from a review and adds one Slot call per resolved Card quantity', async () => {
+    const rpc = vi
+      .fn()
+      .mockResolvedValueOnce({ data: { id: 'deck-1', name: 'Reviewed Deck' }, error: null })
+      .mockResolvedValueOnce({ data: { id: 'deck-1', slots: [] }, error: null })
+      .mockResolvedValueOnce({ data: { id: 'deck-1', slots: [] }, error: null });
+    const service = configure({ rpc });
+
+    await expect(
+      service.createDeckFromReview({
+        name: 'Reviewed Deck',
+        format: 'commander',
+        notes: null,
+        slots: [
+          { cardId: 'card-1', quantity: 4 },
+          { cardId: 'card-2', quantity: 12 },
+        ],
+        warnings: [
+          {
+            sourceLine: 3,
+            original: '1 Forest',
+            quantity: 1,
+            name: 'Forest',
+            setCode: null,
+            collectorNumber: null,
+            status: 'ambiguous',
+            message: 'Matches Forest',
+            candidates: [{ cardId: 'forest-a', name: 'Forest', setCodes: ['LEB'] }],
+          },
+        ],
+      }),
+    ).resolves.toEqual({ id: 'deck-1', slots: [] });
+
+    expect(rpc).toHaveBeenNthCalledWith(1, 'create_deck', {
+      deck_name: 'Reviewed Deck',
+      deck_format: 'commander',
+      deck_notes: null,
+      deck_creation_warnings: [expect.objectContaining({ sourceLine: 3, status: 'ambiguous' })],
+    });
+    expect(rpc).toHaveBeenNthCalledWith(2, 'add_deck_slots', {
+      target_deck_id: 'deck-1',
+      target_card_id: 'card-1',
+      quantity: 4,
+      slot_note: null,
+    });
+    expect(rpc).toHaveBeenNthCalledWith(3, 'add_deck_slots', {
+      target_deck_id: 'deck-1',
+      target_card_id: 'card-2',
+      quantity: 12,
+      slot_note: null,
+    });
+  });
+
+  it('splits resolved quantities above the database call limit so none are lost', async () => {
+    const rpc = vi
+      .fn()
+      .mockResolvedValueOnce({ data: { id: 'deck-1' }, error: null })
+      .mockResolvedValueOnce({ data: { id: 'deck-1' }, error: null })
+      .mockResolvedValueOnce({ data: { id: 'deck-1' }, error: null });
+    const service = configure({ rpc });
+
+    await service.createDeckFromReview({
+      name: 'Big Deck',
+      format: 'commander',
+      notes: null,
+      slots: [{ cardId: 'forest', quantity: 150 }],
+      warnings: [],
+    });
+
+    expect(rpc).toHaveBeenNthCalledWith(2, 'add_deck_slots', {
+      target_deck_id: 'deck-1',
+      target_card_id: 'forest',
+      quantity: 99,
+      slot_note: null,
+    });
+    expect(rpc).toHaveBeenNthCalledWith(3, 'add_deck_slots', {
+      target_deck_id: 'deck-1',
+      target_card_id: 'forest',
+      quantity: 51,
+      slot_note: null,
     });
   });
 
