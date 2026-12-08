@@ -7,6 +7,7 @@ import {
 import { provideRouter, withInMemoryScrolling } from '@angular/router';
 import { provideSpartanHlm } from '@spartan-ng/helm/utils';
 import { AppConfigService } from './core/runtime-config/app-config.service';
+import { ThemeService } from './core/theme/theme.service';
 import { routes } from './app.routes';
 
 export const appConfig: ApplicationConfig = {
@@ -14,6 +15,9 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideSpartanHlm(),
     provideAppInitializer(() => inject(AppConfigService).load()),
+    provideAppInitializer(() => {
+      inject(ThemeService);
+    }),
     provideRouter(
       routes,
       withInMemoryScrolling({ scrollPositionRestoration: 'top', anchorScrolling: 'enabled' }),
