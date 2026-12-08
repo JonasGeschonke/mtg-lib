@@ -15,6 +15,8 @@ export interface DecklistCandidate {
 /** One reviewed line from a pasted decklist; every line is kept, even when it cannot be read. */
 export interface DecklistReviewLine {
   readonly sourceLine: number;
+  /** The trimmed original line, so skipped lines can be shown and resolved later. */
+  readonly sourceText: string;
   readonly quantity: number;
   readonly name: string | null;
   readonly setCode: string | null;
@@ -127,7 +129,7 @@ export function reviewDecklist(
 type LineOverrides = Partial<
   Omit<
     DecklistReviewLine,
-    'sourceLine' | 'quantity' | 'name' | 'setCode' | 'collectorNumber' | 'warning'
+    'sourceLine' | 'sourceText' | 'quantity' | 'name' | 'setCode' | 'collectorNumber' | 'warning'
   >
 > &
   Pick<DecklistReviewLine, 'status'>;
@@ -136,6 +138,7 @@ type LineOverrides = Partial<
 function makeLine(entry: PlaintextEntry, overrides: LineOverrides): DecklistReviewLine {
   return {
     sourceLine: entry.sourceLine,
+    sourceText: entry.sourceText,
     quantity: entry.quantity,
     name: entry.query.name,
     setCode: entry.query.setCode,

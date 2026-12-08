@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(43);
+select plan(45);
 
 -- Fixtures ---------------------------------------------------------------
 
@@ -253,6 +253,32 @@ select ok(
     where deck ->> 'name' = 'Renamed Deck'
   ),
   'the Deck list includes a newly created Deck'
+);
+
+select public.create_deck(
+  'Reviewed Deck',
+  'commander',
+  null,
+  null,
+  '[{"sourceLine":3,"original":"1 Forest","quantity":1,"status":"ambiguous"},{"sourceLine":4,"original":"2 (CMR) 1","quantity":2,"status":"unreadable"}]'::jsonb
+);
+
+select is(
+  jsonb_array_length(
+    public.deck_detail(
+      (select d.id from public.decks d join public.locations l on l.id = d.id where l.name = 'Reviewed Deck')
+    ) -> 'creationWarnings'
+  ),
+  2,
+  'a Deck created from a review keeps its skipped pasted lines'
+);
+
+select is(
+  public.deck_detail(
+    (select d.id from public.decks d join public.locations l on l.id = d.id where l.name = 'Reviewed Deck')
+  ) #>> '{creationWarnings,0,original}',
+  '1 Forest',
+  'a skipped line keeps the original pasted text'
 );
 
 -- Commander validation ---------------------------------------------------
@@ -638,7 +664,7 @@ select ok(
 );
 
 select ok(
-  has_function_privilege('authenticated', 'public.create_deck(text, public.deck_format, text, uuid)', 'execute'),
+  has_function_privilege('authenticated', 'public.create_deck(text, public.deck_format, text, uuid, jsonb)', 'execute'),
   'authenticated Users may create Decks'
 );
 
