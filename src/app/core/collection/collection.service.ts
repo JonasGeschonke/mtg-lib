@@ -256,8 +256,18 @@ export class CollectionService {
   private readonly _auth = inject(AuthService);
 
   async listCopies(filters: CollectionFilters): Promise<CollectionResult> {
+    return this.queryCopies(filters, 500);
+  }
+
+  /** Reads just the number of matching Copies without loading a page of rows. */
+  async countCopies(filters: CollectionFilters): Promise<number> {
+    const result = await this.queryCopies(filters, 1);
+    return result.total;
+  }
+
+  private async queryCopies(filters: CollectionFilters, limit: number): Promise<CollectionResult> {
     const { data, error } = await this._client.rpc('list_collection_copies', {
-      filters: toCollectionRpcFilters(filters),
+      filters: toCollectionRpcFilters(filters, limit),
     });
 
     if (error !== null) {
