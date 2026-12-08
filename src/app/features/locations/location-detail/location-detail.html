@@ -1,12 +1,26 @@
 <div class="mb-4">
-  <a routerLink="/locations" class="text-sm text-muted-foreground hover:underline">
-    <ng-icon name="lucideArrowLeft" class="inline" />
+  <a
+    routerLink="/locations"
+    class="rounded-sm text-sm text-muted-foreground hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring"
+  >
+    <ng-icon name="lucideArrowLeft" class="inline" aria-hidden="true" />
     All Locations
   </a>
 </div>
 
 @if (loading()) {
   <app-loading-state label="Loading the Location…" />
+} @else if (notFound()) {
+  <app-empty-state
+    icon="lucideMapPin"
+    title="Location not found"
+    description="This Location may have been deleted, or the link is wrong. Return to the Location tree to pick another."
+  >
+    <a hlmBtn routerLink="/locations">
+      <ng-icon name="lucideArrowLeft" aria-hidden="true" />
+      Back to All Locations
+    </a>
+  </app-empty-state>
 } @else if (errorMessage(); as message) {
   <app-error-state
     title="Location could not be loaded"
@@ -18,38 +32,47 @@
   @if (location(); as location) {
     <app-page-header [title]="location.name" [description]="typeLabel(location) + ' Location'">
       <button hlmBtn variant="outline" type="button" (click)="openLabels()">
-        <ng-icon name="lucideQrCode" />
+        <ng-icon name="lucideQrCode" aria-hidden="true" />
         QR Label
       </button>
       <button hlmBtn variant="outline" type="button" (click)="openEdit()">
-        <ng-icon name="lucidePencil" />
+        <ng-icon name="lucidePencil" aria-hidden="true" />
         Edit
       </button>
       @if (hasContents()) {
         <button hlmBtn variant="outline" type="button" (click)="openMove()">
-          <ng-icon name="lucideMove" />
+          <ng-icon name="lucideMove" aria-hidden="true" />
           Move contents
         </button>
       }
       @if (!location.isDeck) {
         <button hlmBtn variant="destructive" type="button" (click)="openDelete()">
-          <ng-icon name="lucideTrash2" />
+          <ng-icon name="lucideTrash2" aria-hidden="true" />
           Delete
         </button>
       }
     </app-page-header>
 
-    <nav class="mt-4 flex flex-wrap items-center gap-1 text-sm" aria-label="Breadcrumb">
-      @for (crumb of detail.breadcrumbs; track crumb.id; let last = $last) {
-        @if (!last) {
-          <a class="text-muted-foreground hover:underline" [routerLink]="['/locations', crumb.id]">
-            {{ crumb.name }}
-          </a>
-          <span class="text-muted-foreground">/</span>
-        } @else {
-          <span class="font-medium">{{ crumb.name }}</span>
+    <nav class="mt-4 text-sm" aria-label="Breadcrumb">
+      <ol class="flex flex-wrap items-center gap-1">
+        @for (crumb of detail.breadcrumbs; track crumb.id; let last = $last) {
+          <li class="flex min-w-0 items-center gap-1">
+            @if (!last) {
+              <a
+                class="rounded-sm break-words text-muted-foreground hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring [overflow-wrap:anywhere]"
+                [routerLink]="['/locations', crumb.id]"
+              >
+                {{ crumb.name }}
+              </a>
+              <span class="text-muted-foreground" aria-hidden="true">/</span>
+            } @else {
+              <span class="break-words font-medium [overflow-wrap:anywhere]" aria-current="page">
+                {{ crumb.name }}
+              </span>
+            }
+          </li>
         }
-      }
+      </ol>
     </nav>
 
     @if (location.isDeck) {
@@ -89,14 +112,14 @@
     <section class="mt-6 overflow-hidden rounded-xl border border-border bg-card">
       <header class="flex flex-wrap items-center justify-between gap-2 bg-muted/40 px-4 py-3">
         <div>
-          <h2 class="font-semibold tracking-tight">Contents</h2>
+          <h2 class="section-heading">Contents</h2>
           <p class="text-sm text-muted-foreground">Card Copies directly in this Location.</p>
         </div>
         <div class="flex items-center gap-2">
           @if (selectedCount() > 0) {
             <span hlmBadge variant="secondary"> {{ selectedCount() }} selected </span>
             <button hlmBtn size="sm" type="button" (click)="openBulkMove()">
-              <ng-icon name="lucideMove" />
+              <ng-icon name="lucideMove" aria-hidden="true" />
               Move selected
             </button>
           }
@@ -114,18 +137,19 @@
               class="border-y border-border bg-muted/20 text-left text-xs uppercase text-muted-foreground"
             >
               <tr>
-                <th class="w-10 px-3 py-2">
+                <th scope="col" class="w-10 px-3 py-2">
                   <input
                     type="checkbox"
                     aria-label="Select all Card Copies"
                     [checked]="allSelected()"
+                    [indeterminate]="someSelected()"
                     (change)="toggleAll()"
                   />
                 </th>
-                <th class="px-3 py-2">Card</th>
-                <th class="px-3 py-2">Printing</th>
-                <th class="px-3 py-2">Attributes</th>
-                <th class="px-3 py-2">Owner</th>
+                <th scope="col" class="px-3 py-2">Card</th>
+                <th scope="col" class="px-3 py-2">Printing</th>
+                <th scope="col" class="px-3 py-2">Attributes</th>
+                <th scope="col" class="px-3 py-2">Owner</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-border">
@@ -172,7 +196,7 @@
 
     <section class="mt-6 overflow-hidden rounded-xl border border-border bg-card">
       <header class="bg-muted/40 px-4 py-3">
-        <h2 class="font-semibold tracking-tight">Descendant Locations</h2>
+        <h2 class="section-heading">Descendant Locations</h2>
         <p class="text-sm text-muted-foreground">
           Child Locations and everything nested under them, with their own subtree roll-ups.
         </p>
@@ -181,17 +205,27 @@
       @if (detail.descendants.length === 0) {
         <p class="px-4 py-6 text-sm text-muted-foreground">No child Locations.</p>
       } @else {
-        <ul class="divide-y divide-border">
+        <ul class="divide-y divide-border" role="tree" aria-label="Descendant Locations">
           @for (descendant of detail.descendants; track descendant.id) {
-            <li>
+            <li role="none">
               <a
-                class="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 hover:bg-muted/40"
-                [style]="indentClass(descendant.depth)"
+                role="treeitem"
+                aria-selected="false"
+                class="location-tree-row flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 pe-3 transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
+                [attr.aria-level]="descendant.depth + 1"
+                [style]="indentStyle(descendant.depth)"
                 [routerLink]="['/locations', descendant.id]"
               >
-                <span class="font-medium">{{ descendant.name }}</span>
+                @if (depthOverflow(descendant.depth); as marker) {
+                  <span class="shrink-0 text-muted-foreground" aria-hidden="true">
+                    {{ marker }}
+                  </span>
+                }
+                <span class="min-w-0 break-words font-medium [overflow-wrap:anywhere]">
+                  {{ descendant.name }}
+                </span>
                 <span hlmBadge variant="outline">{{ typeLabel(descendant) }}</span>
-                <span class="ms-auto text-xs text-muted-foreground">
+                <span class="ms-auto shrink-0 text-xs text-muted-foreground">
                   {{ descendant.activeSubtreeCopies }}
                   {{ descendant.activeSubtreeCopies === 1 ? 'Card Copy' : 'Card Copies' }}
                   in subtree

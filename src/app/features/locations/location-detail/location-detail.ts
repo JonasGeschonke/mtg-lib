@@ -34,6 +34,7 @@ import {
   MoveContentsMode,
   locationAndDescendantIds,
 } from '../../../core/locations/location.service';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 import { ErrorState } from '../../../shared/ui/error-state/error-state';
 import { FieldError } from '../../../shared/ui/field-error/field-error';
 import { InlineError } from '../../../shared/ui/inline-error/inline-error';
@@ -56,6 +57,7 @@ import { LabelExportPanel } from '../../../shared/labels/label-export';
     HlmInputImports,
     HlmLabelImports,
     HlmSpinnerImports,
+    EmptyState,
     ErrorState,
     FieldError,
     InlineError,
@@ -93,8 +95,12 @@ export class LocationDetailPage {
   readonly detail = signal<LocationDetail | null>(null);
   readonly nodes = signal<LocationNode[]>([]);
   readonly loading = signal(true);
+  readonly notFound = signal(false);
   readonly errorMessage = signal<string | null>(null);
   readonly selectedCopyIds = signal<ReadonlySet<string>>(new Set());
+
+  /** Narrow screens stop indenting past this depth; the excess depth is shown as a marker. */
+  readonly depthCap = 4;
 
   readonly editSubmitting = signal(false);
   readonly moveSubmitting = signal(false);
@@ -123,6 +129,7 @@ export class LocationDetailPage {
     const contents = this.detail()?.contents ?? [];
     return contents.length > 0 && contents.every((copy) => this.selectedCopyIds().has(copy.id));
   });
+  readonly someSelected = computed(() => this.selectedCount() > 0 && !this.allSelected());
 
   /** Self and descendants cannot be selected as a new parent or move destination. */
   readonly restrictedIds = computed(() => locationAndDescendantIds(this._locationId, this.nodes()));
@@ -167,6 +174,7 @@ export class LocationDetailPage {
 
   async load(): Promise<void> {
     this.loading.set(true);
+    this.notFound.set(false);
     this.errorMessage.set(null);
 
     try {
@@ -176,7 +184,7 @@ export class LocationDetailPage {
       ]);
 
       if (detail === null) {
-        this.errorMessage.set('This Location does not exist.');
+        this.notFound.set(true);
         return;
       }
 
@@ -197,8 +205,13 @@ export class LocationDetailPage {
     return node.locationType ?? 'unclassified';
   }
 
-  indentClass(depth: number): string {
-    return `padding-left: ${Math.min(depth, 8) * 1.25 + 0.75}rem`;
+  indentStyle(depth: number): Record<string, string> {
+    return { '--location-depth': String(depth) };
+  }
+
+  /** Marks depths past the narrow-screen indent cap so deep rows stay distinguishable. */
+  depthOverflow(depth: number): string {
+    return depth > this.depthCap ? '↳'.repeat(depth - this.depthCap) : '';
   }
 
   printingLabel(copy: LocationContent): string {
@@ -235,6 +248,7 @@ export class LocationDetailPage {
   }
 
   openLabels(): void {
+    if (this.location() === null) return;
     this._labelDialog().open();
   }
 
