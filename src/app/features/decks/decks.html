@@ -162,7 +162,7 @@
 
       @if (includeArchived() && archivedDecks().length > 0) {
         <div class="space-y-2">
-          <h2 class="text-sm font-medium text-muted-foreground">Archived Decks</h2>
+          <h2 class="section-heading">Archived Decks</h2>
           <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             @for (deck of archivedDecks(); track deck.id) {
               <a

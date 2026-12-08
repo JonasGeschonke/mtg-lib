@@ -25,7 +25,11 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
   template: `
     <div hlmAlert variant="destructive">
       <ng-icon name="lucideCircleAlert" aria-hidden="true" />
-      <h3 hlmAlertTitle>{{ title() }}</h3>
+      @if (headingLevel() === 'h2') {
+        <h2 hlmAlertTitle class="text-base font-semibold">{{ title() }}</h2>
+      } @else {
+        <h3 hlmAlertTitle>{{ title() }}</h3>
+      }
       <p hlmAlertDescription>{{ message() }}</p>
       @if (showRetry()) {
         <div hlmAlertAction>
@@ -44,6 +48,8 @@ export class InlineError {
   readonly message = input.required<string>();
   readonly showRetry = input<boolean>(false);
   readonly retryLabel = input<string>('Try again');
+  /** Page-level errors use an `h2`; inline errors sit under the surrounding section heading. */
+  readonly headingLevel = input<'h2' | 'h3'>('h3');
   readonly retry = output<void>();
 
   constructor() {

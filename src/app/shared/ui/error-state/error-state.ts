@@ -12,6 +12,7 @@ import { InlineError } from '../inline-error/inline-error';
       [message]="message()"
       [showRetry]="showRetry()"
       [retryLabel]="retryLabel()"
+      headingLevel="h2"
       (retry)="retry.emit()"
     />
   `,

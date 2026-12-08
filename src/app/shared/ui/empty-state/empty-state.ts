@@ -3,7 +3,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideArchive,
   lucideBoxes,
-  lucideCircleAlert,
+  lucideInbox,
   lucideLayers,
   lucideLibrary,
   lucideMapPin,
@@ -19,7 +19,7 @@ import { HlmEmptyImports } from '@spartan-ng/helm/empty';
     provideIcons({
       lucideArchive,
       lucideBoxes,
-      lucideCircleAlert,
+      lucideInbox,
       lucideLayers,
       lucideLibrary,
       lucideMapPin,
@@ -28,12 +28,12 @@ import { HlmEmptyImports } from '@spartan-ng/helm/empty';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <hlm-empty class="border bg-card/40">
+    <hlm-empty class="border bg-muted/30">
       <hlm-empty-header>
         <hlm-empty-media variant="icon">
           <ng-icon [name]="icon()" />
         </hlm-empty-media>
-        <div hlmEmptyTitle>{{ title() }}</div>
+        <h2 hlmEmptyTitle>{{ title() }}</h2>
         <div hlmEmptyDescription>{{ description() }}</div>
       </hlm-empty-header>
       <hlm-empty-content>
@@ -43,7 +43,7 @@ import { HlmEmptyImports } from '@spartan-ng/helm/empty';
   `,
 })
 export class EmptyState {
-  readonly icon = input<string>('lucideCircleAlert');
+  readonly icon = input<string>('lucideInbox');
   readonly title = input.required<string>();
   readonly description = input.required<string>();
 }
