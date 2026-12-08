@@ -1,28 +1,19 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideCircleAlert } from '@ng-icons/lucide';
-import { HlmAlertImports } from '@spartan-ng/helm/alert';
-import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { InlineError } from '../inline-error/inline-error';
 
-/** Shared error state with an optional retry action. */
+/** Page-level error state with an optional retry action. */
 @Component({
   selector: 'app-error-state',
-  imports: [HlmAlertImports, HlmButtonImports, NgIcon],
-  providers: [provideIcons({ lucideCircleAlert })],
+  imports: [InlineError],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div hlmAlert variant="destructive">
-      <ng-icon name="lucideCircleAlert" />
-      <h3 hlmAlertTitle>{{ title() }}</h3>
-      <p hlmAlertDescription>{{ message() }}</p>
-      @if (showRetry()) {
-        <div hlmAlertAction>
-          <button hlmBtn variant="outline" size="sm" type="button" (click)="retry.emit()">
-            {{ retryLabel() }}
-          </button>
-        </div>
-      }
-    </div>
+    <app-inline-error
+      [title]="title()"
+      [message]="message()"
+      [showRetry]="showRetry()"
+      [retryLabel]="retryLabel()"
+      (retry)="retry.emit()"
+    />
   `,
 })
 export class ErrorState {
