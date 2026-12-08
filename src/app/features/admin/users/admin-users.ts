@@ -17,7 +17,6 @@ import {
   lucideUserX,
 } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
-import { HlmAlertImports } from '@spartan-ng/helm/alert';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
@@ -28,6 +27,8 @@ import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { AdminService, type AdminUser } from '../../../core/admin/admin.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ErrorState } from '../../../shared/ui/error-state/error-state';
+import { FieldError } from '../../../shared/ui/field-error/field-error';
+import { InlineError } from '../../../shared/ui/inline-error/inline-error';
 import { LoadingState } from '../../../shared/ui/loading-state/loading-state';
 import { PageHeader } from '../../../shared/ui/page-header/page-header';
 
@@ -39,7 +40,6 @@ const MIN_PASSWORD_LENGTH = 8;
     DatePipe,
     ReactiveFormsModule,
     NgIcon,
-    HlmAlertImports,
     HlmBadgeImports,
     HlmButtonImports,
     HlmCardImports,
@@ -48,6 +48,8 @@ const MIN_PASSWORD_LENGTH = 8;
     HlmLabelImports,
     HlmSpinnerImports,
     ErrorState,
+    FieldError,
+    InlineError,
     LoadingState,
     PageHeader,
   ],

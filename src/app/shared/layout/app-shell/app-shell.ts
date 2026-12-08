@@ -16,8 +16,10 @@ import {
   lucideLibrary,
   lucideLogOut,
   lucideMenu,
+  lucideMoon,
   lucideSearch,
   lucideSettings,
+  lucideSun,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialog, HlmDialogImports } from '@spartan-ng/helm/dialog';
@@ -25,6 +27,7 @@ import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmSheetImports } from '@spartan-ng/helm/sheet';
 import { AuthService } from '../../../core/auth/auth.service';
 import { AppConfigService } from '../../../core/runtime-config/app-config.service';
+import { ThemeService } from '../../../core/theme/theme.service';
 import { CommandPalette } from '../command-palette/command-palette';
 import { NavLinks } from '../nav-links/nav-links';
 
@@ -48,8 +51,10 @@ import { NavLinks } from '../nav-links/nav-links';
       lucideLibrary,
       lucideLogOut,
       lucideMenu,
+      lucideMoon,
       lucideSearch,
       lucideSettings,
+      lucideSun,
     }),
   ],
   host: {
@@ -62,6 +67,12 @@ export class AppShell {
   private readonly _auth = inject(AuthService);
   private readonly _router = inject(Router);
   private readonly _configService = inject(AppConfigService);
+
+  readonly theme = inject(ThemeService);
+  readonly themeToggleLabel = computed(() =>
+    this.theme.isDark() ? 'Switch to light theme' : 'Switch to dark theme',
+  );
+  readonly themeToggleIcon = computed(() => (this.theme.isDark() ? 'lucideSun' : 'lucideMoon'));
 
   readonly userEmail = computed(() => this._auth.user()?.email ?? null);
   readonly accountLabel = computed(() => this.userEmail() ?? 'Signed in');

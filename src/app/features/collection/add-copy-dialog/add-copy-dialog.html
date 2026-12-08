@@ -13,17 +13,11 @@
 
       <div class="max-h-[70vh] space-y-5 overflow-y-auto py-2 pe-1">
         @if (formError(); as message) {
-          <div hlmAlert variant="destructive">
-            <h3 hlmAlertTitle>Card Copy not created</h3>
-            <p hlmAlertDescription>{{ message }}</p>
-          </div>
+          <app-inline-error title="Card Copy not created" [message]="message" />
         }
 
         @if (optionsError(); as message) {
-          <div hlmAlert variant="destructive">
-            <h3 hlmAlertTitle>Options could not be loaded</h3>
-            <p hlmAlertDescription>{{ message }}</p>
-          </div>
+          <app-inline-error title="Options could not be loaded" [message]="message" />
         }
 
         @if (loadingOptions()) {
@@ -140,13 +134,21 @@
                 id="add-location"
                 class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
                 formControlName="locationId"
+                [attr.aria-invalid]="
+                  form.controls.locationId.touched && form.controls.locationId.invalid
+                "
+                [attr.aria-describedby]="
+                  form.controls.locationId.touched && form.controls.locationId.invalid
+                    ? 'add-location-error'
+                    : null
+                "
               >
                 @for (location of locations(); track location.id) {
                   <option [value]="location.id">{{ location.name }}</option>
                 }
               </select>
               @if (form.controls.locationId.touched && form.controls.locationId.invalid) {
-                <p class="text-xs text-destructive">Choose a Location.</p>
+                <app-field-error id="add-location-error" message="Choose a Location." />
               }
             </div>
           </div>
