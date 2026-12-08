@@ -92,7 +92,8 @@ export class Decks {
     this.errorMessage.set(null);
 
     try {
-      this.decks.set(await this._decks.listDecks(this.includeArchived()));
+      // Load archived Decks too, so the empty state can tell "no Decks" from "all archived".
+      this.decks.set(await this._decks.listDecks(true));
     } catch (error) {
       this.errorMessage.set(error instanceof Error ? error.message : 'Decks failed to load.');
     } finally {
@@ -102,7 +103,6 @@ export class Decks {
 
   toggleArchived(): void {
     this.includeArchived.update((value) => !value);
-    void this.load();
   }
 
   openCreate(): void {
