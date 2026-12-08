@@ -1,6 +1,7 @@
 <div class="mb-4">
-  <a routerLink="/collection" class="text-sm text-muted-foreground hover:underline">
-    ← Back to Collection
+  <a hlmBtn variant="outline" size="sm" routerLink="/collection">
+    <ng-icon name="lucideArrowLeft" aria-hidden="true" />
+    Back to Collection
   </a>
 </div>
 
@@ -207,8 +208,30 @@
             Loading Movement history…
           </div>
         } @else if (movements().length === 0) {
-          <p class="mt-4 text-sm text-muted-foreground">No Movements recorded.</p>
+          @if (movementsError(); as message) {
+            <app-inline-error
+              class="mt-3"
+              title="Movement history could not be loaded"
+              [message]="message"
+              [showRetry]="true"
+              retryLabel="Try again"
+              (retry)="loadMovements(movementPage())"
+            />
+          } @else {
+            <p class="mt-4 text-sm text-muted-foreground">No Movements recorded.</p>
+          }
         } @else {
+          @if (movementsError(); as message) {
+            <app-inline-error
+              class="mt-3"
+              title="Movement history could not be refreshed"
+              [message]="message"
+              [showRetry]="true"
+              retryLabel="Try again"
+              (retry)="loadMovements(movementPage())"
+            />
+          }
+
           <ul class="mt-3 divide-y divide-border">
             @for (movement of movements(); track movement.id) {
               <li class="py-3">

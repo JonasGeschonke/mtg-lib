@@ -28,24 +28,28 @@
         } @else {
           <div class="space-y-2">
             <label hlmLabel for="add-printing">Printing</label>
-            <select
-              id="add-printing"
-              appSelect
-              class="w-full"
-              formControlName="printingId"
-              (change)="onPrintingChange($event)"
-            >
-              @if (proxy()) {
-                <option value="">No specific Printing</option>
-              }
-              @for (printing of printings(); track printing.id) {
-                <option [value]="printing.id">
-                  {{ printing.setCode.toUpperCase() }} · #{{ printing.collectorNumber }} ·
-                  {{ printing.setName ?? printing.setCode }} ({{ printing.language }},
-                  {{ printing.rarity }}) — {{ printing.finishes.join(', ') }}
-                </option>
-              }
-            </select>
+            <div class="relative">
+              <select
+                id="add-printing"
+                appSelect
+                class="w-full text-transparent [&>option]:text-foreground"
+                formControlName="printingId"
+                (change)="onPrintingChange($event)"
+              >
+                @if (proxy()) {
+                  <option value="">No specific Printing</option>
+                }
+                @for (printing of printings(); track printing.id) {
+                  <option [value]="printing.id">{{ printingOptionLabel(printing) }}</option>
+                }
+              </select>
+              <span
+                aria-hidden="true"
+                class="pointer-events-none absolute inset-y-0 start-2.5 end-8 flex items-center truncate text-sm"
+              >
+                {{ selectedPrintingSummary() }}
+              </span>
+            </div>
             @if (printings().length === 0) {
               <p class="text-xs text-muted-foreground">
                 This Card has no mirrored Printing yet. A Proxy can still be added, or fetch the
@@ -63,8 +67,20 @@
                 type="number"
                 min="1"
                 max="99"
+                step="1"
                 formControlName="quantity"
+                [attr.aria-invalid]="
+                  form.controls.quantity.touched && form.controls.quantity.invalid
+                "
+                [attr.aria-describedby]="
+                  form.controls.quantity.touched && form.controls.quantity.invalid
+                    ? 'add-quantity-error'
+                    : null
+                "
               />
+              @if (form.controls.quantity.touched && form.controls.quantity.invalid) {
+                <app-field-error id="add-quantity-error" [message]="quantityError()" />
+              }
             </div>
 
             <div class="space-y-2">
