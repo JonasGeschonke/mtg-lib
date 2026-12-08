@@ -17,15 +17,16 @@ import {
   lucideUserX,
 } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
+import { HlmAlertDialog, HlmAlertDialogImports } from '@spartan-ng/helm/alert-dialog';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmDialog, HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { AdminService, type AdminUser } from '../../../core/admin/admin.service';
 import { AuthService } from '../../../core/auth/auth.service';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 import { ErrorState } from '../../../shared/ui/error-state/error-state';
 import { FieldError } from '../../../shared/ui/field-error/field-error';
 import { InlineError } from '../../../shared/ui/inline-error/inline-error';
@@ -40,13 +41,14 @@ const MIN_PASSWORD_LENGTH = 8;
     DatePipe,
     ReactiveFormsModule,
     NgIcon,
+    HlmAlertDialogImports,
     HlmBadgeImports,
     HlmButtonImports,
-    HlmCardImports,
     HlmDialogImports,
     HlmInputImports,
     HlmLabelImports,
     HlmSpinnerImports,
+    EmptyState,
     ErrorState,
     FieldError,
     InlineError,
@@ -77,6 +79,7 @@ export class AdminUsers {
   readonly submitting = signal(false);
   readonly formError = signal<string | null>(null);
   readonly resetTarget = signal<AdminUser | null>(null);
+  readonly disableTarget = signal<AdminUser | null>(null);
 
   readonly currentUserId = computed(() => this._auth.user()?.id ?? null);
 
@@ -92,6 +95,7 @@ export class AdminUsers {
 
   private readonly _createDialog = viewChild.required<HlmDialog>('createDialog');
   private readonly _resetDialog = viewChild.required<HlmDialog>('resetDialog');
+  private readonly _disableDialog = viewChild.required<HlmAlertDialog>('disableDialog');
 
   constructor() {
     void this.load();
@@ -134,7 +138,11 @@ export class AdminUsers {
         displayName: displayName.trim() || undefined,
       });
       this.users.update((users) =>
-        [...users, user].sort((left, right) => (left.email ?? '').localeCompare(right.email ?? '')),
+        [...users, user].sort((left, right) =>
+          (left.displayName || left.email || '').localeCompare(
+            right.displayName || right.email || '',
+          ),
+        ),
       );
       this._createDialog().close();
       toast.success(`Account created for ${user.email ?? email}.`);
@@ -177,27 +185,53 @@ export class AdminUsers {
   }
 
   async toggleDisabled(user: AdminUser): Promise<void> {
-    if (this.busyUserId() === user.id) return;
+    await this.setDisabled(user, !user.disabled);
+  }
+
+  openDisable(user: AdminUser): void {
+    if (user.id === this.currentUserId()) return;
+    this.disableTarget.set(user);
+    this._disableDialog().open();
+  }
+
+  async confirmDisable(): Promise<void> {
+    const target = this.disableTarget();
+    if (target === null) return;
+
+    const disabled = await this.setDisabled(target, true);
+    if (disabled) {
+      this._disableDialog().close();
+    }
+  }
+
+  private async setDisabled(user: AdminUser, disabled: boolean): Promise<boolean> {
+    if (this.busyUserId() === user.id) return false;
 
     this.busyUserId.set(user.id);
 
     try {
-      await this._admin.setDisabled(user.id, !user.disabled);
+      await this._admin.setDisabled(user.id, disabled);
       this.users.update((users) =>
         users.map((candidate) =>
-          candidate.id === user.id ? { ...candidate, disabled: !user.disabled } : candidate,
+          candidate.id === user.id ? { ...candidate, disabled } : candidate,
         ),
       );
       toast.success(
-        user.disabled
-          ? `${user.email ?? 'The User'} can sign in again.`
-          : `${user.email ?? 'The User'} is disabled.`,
+        disabled
+          ? `${this.userLabel(user)} is disabled.`
+          : `${this.userLabel(user)} can sign in again.`,
       );
+      return true;
     } catch (error) {
       toast.error(messageOf(error));
+      return false;
     } finally {
       this.busyUserId.set(null);
     }
+  }
+
+  userLabel(user: AdminUser): string {
+    return user.displayName || user.email || 'This User';
   }
 
   readonly minPasswordLength = MIN_PASSWORD_LENGTH;

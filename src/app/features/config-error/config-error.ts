@@ -20,7 +20,7 @@ import { ErrorState } from '../../shared/ui/error-state/error-state';
           <span
             class="grid size-11 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm"
           >
-            <ng-icon name="lucideLibrary" class="text-xl" />
+            <ng-icon name="lucideLibrary" class="text-xl" aria-hidden="true" />
           </span>
           <div class="space-y-1">
             <p class="text-lg font-semibold tracking-tight">MTG Library</p>
@@ -33,6 +33,7 @@ import { ErrorState } from '../../shared/ui/error-state/error-state';
           [message]="message()"
           [showRetry]="true"
           retryLabel="Reload"
+          headingLevel="h1"
           (retry)="reload()"
         />
 
