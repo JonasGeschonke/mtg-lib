@@ -10,7 +10,6 @@ import {
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePlus } from '@ng-icons/lucide';
-import { HlmAlertImports } from '@spartan-ng/helm/alert';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCheckboxImports } from '@spartan-ng/helm/checkbox';
@@ -28,6 +27,8 @@ import type {
   LocationOption,
 } from '../../../core/catalog/catalog-search.service';
 import { CollectionPrinting, CollectionService } from '../../../core/collection/collection.service';
+import { FieldError } from '../../../shared/ui/field-error/field-error';
+import { InlineError } from '../../../shared/ui/inline-error/inline-error';
 
 const FINISHES: readonly CardFinish[] = ['nonfoil', 'foil', 'etched'];
 const CONDITIONS: readonly CardCondition[] = ['NM', 'LP', 'MP', 'HP', 'DMG'];
@@ -44,7 +45,6 @@ const CONDITIONS: readonly CardCondition[] = ['NM', 'LP', 'MP', 'HP', 'DMG'];
   imports: [
     ReactiveFormsModule,
     NgIcon,
-    HlmAlertImports,
     HlmBadgeImports,
     HlmButtonImports,
     HlmCheckboxImports,
@@ -53,6 +53,8 @@ const CONDITIONS: readonly CardCondition[] = ['NM', 'LP', 'MP', 'HP', 'DMG'];
     HlmLabelImports,
     HlmSpinnerImports,
     HlmTextareaImports,
+    FieldError,
+    InlineError,
   ],
   providers: [provideIcons({ lucidePlus })],
   changeDetection: ChangeDetectionStrategy.OnPush,

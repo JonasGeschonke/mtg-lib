@@ -13,7 +13,6 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArchive, lucideArchiveRestore, lucidePencil } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmAlertDialog, HlmAlertDialogImports } from '@spartan-ng/helm/alert-dialog';
-import { HlmAlertImports } from '@spartan-ng/helm/alert';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialog, HlmDialogImports } from '@spartan-ng/helm/dialog';
@@ -35,6 +34,8 @@ import {
   printingImage,
 } from '../../../core/collection/collection.service';
 import { ErrorState } from '../../../shared/ui/error-state/error-state';
+import { FieldError } from '../../../shared/ui/field-error/field-error';
+import { InlineError } from '../../../shared/ui/inline-error/inline-error';
 import { LoadingState } from '../../../shared/ui/loading-state/loading-state';
 import { PageHeader } from '../../../shared/ui/page-header/page-header';
 
@@ -50,7 +51,6 @@ const MOVEMENT_PAGE_SIZE = 10;
     RouterLink,
     NgIcon,
     HlmAlertDialogImports,
-    HlmAlertImports,
     HlmBadgeImports,
     HlmButtonImports,
     HlmDialogImports,
@@ -59,6 +59,8 @@ const MOVEMENT_PAGE_SIZE = 10;
     HlmSpinnerImports,
     HlmTextareaImports,
     ErrorState,
+    FieldError,
+    InlineError,
     LoadingState,
     PageHeader,
   ],

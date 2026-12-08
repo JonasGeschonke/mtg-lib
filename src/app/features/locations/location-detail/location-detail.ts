@@ -35,6 +35,8 @@ import {
   locationAndDescendantIds,
 } from '../../../core/locations/location.service';
 import { ErrorState } from '../../../shared/ui/error-state/error-state';
+import { FieldError } from '../../../shared/ui/field-error/field-error';
+import { InlineError } from '../../../shared/ui/inline-error/inline-error';
 import { LoadingState } from '../../../shared/ui/loading-state/loading-state';
 import { PageHeader } from '../../../shared/ui/page-header/page-header';
 import { LabelExportPanel } from '../../../shared/labels/label-export';
@@ -53,6 +55,8 @@ import { LabelExportPanel } from '../../../shared/labels/label-export';
     HlmLabelImports,
     HlmSpinnerImports,
     ErrorState,
+    FieldError,
+    InlineError,
     LoadingState,
     PageHeader,
     LabelExportPanel,
@@ -150,7 +154,7 @@ export class LocationDetailPage {
   });
 
   readonly deleteForm = this._formBuilder.group({
-    destinationId: [''],
+    destinationId: ['', Validators.required],
   });
 
   constructor() {
@@ -358,11 +362,12 @@ export class LocationDetailPage {
   async deleteLocation(): Promise<void> {
     if (this.deleteSubmitting()) return;
 
-    const value = this.deleteForm.getRawValue();
-    if (this.hasContents() && value.destinationId === '') {
-      this.deleteError.set('Choose where to move the contents before deleting this Location.');
+    if (this.hasContents() && this.deleteForm.invalid) {
+      this.deleteForm.markAllAsTouched();
       return;
     }
+
+    const value = this.deleteForm.getRawValue();
 
     this.deleteSubmitting.set(true);
     this.deleteError.set(null);
