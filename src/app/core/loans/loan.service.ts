@@ -152,9 +152,10 @@ export function loanCounterparty(loan: LoanSummary | LoanDetail, userId: string 
   return loan.owner.id === userId ? loan.custodian : loan.owner;
 }
 
+/** The direction badge, using the same vocabulary as the role filter that selects it. */
 export function loanDirectionLabel(loan: LoanSummary | LoanDetail, userId: string | null): string {
-  if (loan.owner.id === userId) return 'Lent';
-  if (loan.custodian.id === userId) return 'Borrowed';
+  if (loan.owner.id === userId) return 'Lent by me';
+  if (loan.custodian.id === userId) return 'Borrowed by me';
   return 'Between others';
 }
 

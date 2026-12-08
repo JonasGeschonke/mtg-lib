@@ -1,9 +1,25 @@
 <div class="mb-4">
-  <a routerLink="/loans" class="text-sm text-muted-foreground hover:underline"> ← Back to Loans </a>
+  <a
+    routerLink="/loans"
+    class="rounded-sm text-sm text-muted-foreground hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring"
+  >
+    ← Back to Loans
+  </a>
 </div>
 
 @if (loading()) {
   <app-loading-state label="Loading the Loan…" />
+} @else if (notFound()) {
+  <app-empty-state
+    icon="lucideHandshake"
+    title="Loan not found"
+    description="This Loan may have been removed, or the link is wrong. Return to the Loan list to pick another."
+  >
+    <a hlmBtn routerLink="/loans">
+      <ng-icon name="lucideArrowLeft" aria-hidden="true" />
+      Back to Loans
+    </a>
+  </app-empty-state>
 } @else if (errorMessage(); as message) {
   <app-error-state
     title="Loan could not be loaded"
@@ -21,12 +37,12 @@
     [description]="'Loan recorded ' + (loan.loanedAt | date: 'medium')"
   >
     <a hlmBtn variant="outline" routerLink="/loans">
-      <ng-icon name="lucideArrowLeft" />
+      <ng-icon name="lucideArrowLeft" aria-hidden="true" />
       Loans
     </a>
     @if (canReturn()) {
       <button hlmBtn type="button" (click)="openReturn()">
-        <ng-icon name="lucideUndo2" />
+        <ng-icon name="lucideUndo2" aria-hidden="true" />
         Return Card Copies
       </button>
     }
@@ -56,7 +72,7 @@
                   <div class="flex flex-wrap items-center gap-2">
                     <a
                       [routerLink]="['/collection', item.copyId]"
-                      class="font-medium hover:underline"
+                      class="rounded-sm font-medium hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring"
                     >
                       {{ item.card.name }}
                     </a>
@@ -193,7 +209,7 @@
           </p>
         </hlm-dialog-header>
 
-        <div class="space-y-4 py-2">
+        <div class="max-h-[70vh] space-y-4 overflow-y-auto py-2 pe-1">
           @if (returnError(); as message) {
             <app-inline-error title="Card Copies not returned" [message]="message" />
           }
@@ -248,7 +264,7 @@
             @if (returnSubmitting()) {
               <hlm-spinner aria-label="Recording return" />
             }
-            <ng-icon name="lucideHandshake" />
+            <ng-icon name="lucideUndo2" aria-hidden="true" />
             {{ returnSubmitting() ? 'Returning…' : 'Record Return' }}
           </button>
         </hlm-dialog-footer>
