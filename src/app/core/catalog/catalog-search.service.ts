@@ -288,6 +288,14 @@ export class CatalogSearchService {
     return searchCatalogPalette(index, query, limit);
   }
 
+  /**
+   * Returns the browser catalog index, building it first when needed. Other features reuse this
+   * index instead of growing the search service with their own queries.
+   */
+  async catalogIndex(): Promise<CatalogIndex> {
+    return this.ensureIndex();
+  }
+
   /** Reloads the signed-in User's active Card Copies; the catalog half of the index is kept. */
   refreshCopies(): void {
     this._copies = null;

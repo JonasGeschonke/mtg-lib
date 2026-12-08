@@ -18,8 +18,8 @@
       <hlm-dialog-header>
         <h2 hlmDialogTitle>New Deck</h2>
         <p hlmDialogDescription>
-          Decks are planned before Card Copies are assigned. Validation warns but never blocks
-          saving.
+          Decks are planned before Card Copies are assigned. Paste a decklist to review it against
+          the catalog and your Collection; validation warns but never blocks saving.
         </p>
       </hlm-dialog-header>
 
@@ -27,6 +27,29 @@
         @if (formError(); as message) {
           <app-inline-error title="Deck not created" [message]="message" />
         }
+
+        <div class="grid grid-cols-2 gap-2" role="group" aria-label="Deck creation mode">
+          <button
+            hlmBtn
+            type="button"
+            [variant]="mode() === 'empty' ? 'secondary' : 'outline'"
+            [attr.aria-pressed]="mode() === 'empty'"
+            (click)="setMode('empty')"
+          >
+            <ng-icon name="lucidePlus" />
+            Start empty
+          </button>
+          <button
+            hlmBtn
+            type="button"
+            [variant]="mode() === 'paste' ? 'secondary' : 'outline'"
+            [attr.aria-pressed]="mode() === 'paste'"
+            (click)="setMode('paste')"
+          >
+            <ng-icon name="lucideClipboardPaste" />
+            Paste decklist
+          </button>
+        </div>
 
         <div class="space-y-2">
           <label hlmLabel for="deck-name">Name</label>
@@ -48,33 +71,87 @@
 
         <div class="space-y-2">
           <label hlmLabel for="deck-format">Format</label>
-          <select id="deck-format" appSelect class="w-full" formControlName="format">
+          <select
+            id="deck-format"
+            appSelect
+            class="w-full"
+            formControlName="format"
+            [attr.aria-invalid]="form.controls.format.touched && form.controls.format.invalid"
+            [attr.aria-describedby]="
+              form.controls.format.touched && form.controls.format.invalid
+                ? 'deck-format-error'
+                : null
+            "
+          >
             @for (format of formatOptions; track format.value) {
               <option [value]="format.value">{{ format.label }}</option>
             }
           </select>
+          @if (form.controls.format.touched && form.controls.format.invalid) {
+            <app-field-error id="deck-format-error" message="Choose a Format." />
+          }
         </div>
 
-        <div class="space-y-2">
-          <label hlmLabel for="deck-notes">Notes</label>
-          <textarea
-            hlmTextarea
-            id="deck-notes"
-            formControlName="notes"
-            rows="2"
-            placeholder="Optional"
-          ></textarea>
-        </div>
+        @if (mode() === 'empty') {
+          <div class="space-y-2">
+            <label hlmLabel for="deck-notes">Notes</label>
+            <textarea
+              hlmTextarea
+              id="deck-notes"
+              formControlName="notes"
+              rows="2"
+              placeholder="Optional"
+            ></textarea>
+          </div>
+        } @else {
+          <div class="space-y-2">
+            <label hlmLabel for="decklist-paste">Decklist</label>
+            <textarea
+              hlmTextarea
+              id="decklist-paste"
+              class="min-h-32 w-full py-2"
+              placeholder="1 Atraxa, Praetors' Voice&#10;4 Sol Ring&#10;Sideboard&#10;2 Arcane Signet (MOC) 123"
+              [value]="decklistText()"
+              [attr.aria-invalid]="decklistEmpty()"
+              [attr.aria-describedby]="decklistEmpty() ? 'decklist-paste-error' : null"
+              (input)="onDecklistInput($event)"
+            ></textarea>
+            @if (decklistEmpty()) {
+              <app-field-error
+                id="decklist-paste-error"
+                message="Paste at least one Card line to review."
+              />
+            }
+          </div>
+
+          <app-decklist-review
+            [review]="review()"
+            [preparing]="preparing()"
+            [preparedCards]="preparedCards()"
+            [errorMessage]="reviewError()"
+          />
+        }
       </div>
 
       <hlm-dialog-footer>
-        <button hlmBtn variant="outline" type="button" (click)="closeCreate()">Cancel</button>
-        <button hlmBtn type="submit" [disabled]="submitting()">
-          @if (submitting()) {
-            <hlm-spinner aria-label="Creating Deck" />
-          }
-          {{ submitting() ? 'Creating…' : 'Create Deck' }}
+        <button hlmBtn variant="outline" type="button" (click)="closeCreate()">
+          {{ mode() === 'empty' ? 'Cancel' : 'Close' }}
         </button>
+        @if (mode() === 'empty') {
+          <button hlmBtn type="submit" [disabled]="submitting()">
+            @if (submitting()) {
+              <hlm-spinner aria-label="Creating Deck" />
+            }
+            {{ submitting() ? 'Creating…' : 'Create Deck' }}
+          </button>
+        } @else {
+          <button hlmBtn type="button" [disabled]="reviewing()" (click)="reviewPasted()">
+            @if (reviewing()) {
+              <hlm-spinner aria-label="Reviewing decklist" />
+            }
+            {{ reviewing() ? 'Reviewing…' : review() ? 'Review again' : 'Review decklist' }}
+          </button>
+        }
       </hlm-dialog-footer>
     </form>
   </hlm-dialog-content>
