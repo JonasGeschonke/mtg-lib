@@ -29,6 +29,8 @@ import type {
 import { CollectionPrinting, CollectionService } from '../../../core/collection/collection.service';
 import { FieldError } from '../../../shared/ui/field-error/field-error';
 import { InlineError } from '../../../shared/ui/inline-error/inline-error';
+import { LocationPathPipe } from '../../../shared/ui/location-path/location-path.pipe';
+import { AppSelect } from '../../../shared/ui/select/app-select';
 
 const FINISHES: readonly CardFinish[] = ['nonfoil', 'foil', 'etched'];
 const CONDITIONS: readonly CardCondition[] = ['NM', 'LP', 'MP', 'HP', 'DMG'];
@@ -55,6 +57,8 @@ const CONDITIONS: readonly CardCondition[] = ['NM', 'LP', 'MP', 'HP', 'DMG'];
     HlmTextareaImports,
     FieldError,
     InlineError,
+    LocationPathPipe,
+    AppSelect,
   ],
   providers: [provideIcons({ lucidePlus })],
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -42,9 +42,13 @@ import { LocationNode, LocationService } from '../../core/locations/location.ser
 import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
 import { FieldError } from '../../shared/ui/field-error/field-error';
+import { FilterBar } from '../../shared/ui/filter-bar/filter-bar';
 import { InlineError } from '../../shared/ui/inline-error/inline-error';
 import { LoadingState } from '../../shared/ui/loading-state/loading-state';
+import { LocationPathPipe } from '../../shared/ui/location-path/location-path.pipe';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
+import { AppSelect } from '../../shared/ui/select/app-select';
+import { debouncedFilter } from '../../shared/util/filter-apply';
 
 @Component({
   selector: 'app-loans',
@@ -63,9 +67,12 @@ import { PageHeader } from '../../shared/ui/page-header/page-header';
     EmptyState,
     ErrorState,
     FieldError,
+    FilterBar,
     InlineError,
     LoadingState,
+    LocationPathPipe,
     PageHeader,
+    AppSelect,
   ],
   providers: [
     provideIcons({
@@ -124,6 +131,8 @@ export class Loans {
     note: [''],
   });
 
+  private readonly _applyFilters = debouncedFilter(() => void this.load());
+
   constructor() {
     void this.load();
     void this.loadOptions();
@@ -170,6 +179,7 @@ export class Loans {
 
   setQuery(event: Event): void {
     this.filters.update((filters) => ({ ...filters, q: inputValue(event) }));
+    this._applyFilters();
   }
 
   setState(event: Event): void {

@@ -293,7 +293,8 @@
               <label hlmLabel for="edit-finish">Finish</label>
               <select
                 id="edit-finish"
-                class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+                appSelect
+                class="w-full"
                 [class.opacity-50]="copy.isProxy"
                 formControlName="finish"
               >
@@ -307,7 +308,8 @@
               <label hlmLabel for="edit-condition">Condition</label>
               <select
                 id="edit-condition"
-                class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+                appSelect
+                class="w-full"
                 [class.opacity-50]="copy.isProxy"
                 formControlName="condition"
               >
@@ -335,7 +337,8 @@
               <label hlmLabel for="edit-location">Location</label>
               <select
                 id="edit-location"
-                class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+                appSelect
+                class="w-full"
                 formControlName="locationId"
                 [attr.aria-invalid]="
                   form.controls.locationId.touched && form.controls.locationId.invalid
@@ -347,7 +350,9 @@
                 "
               >
                 @for (location of locations(); track location.id) {
-                  <option [value]="location.id">{{ location.name }}</option>
+                  <option [value]="location.id">
+                    {{ location | locationPath: locations() }}
+                  </option>
                 }
               </select>
               @if (form.controls.locationId.touched && form.controls.locationId.invalid) {

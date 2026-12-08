@@ -48,11 +48,7 @@
 
         <div class="space-y-2">
           <label hlmLabel for="deck-format">Format</label>
-          <select
-            id="deck-format"
-            class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
-            formControlName="format"
-          >
+          <select id="deck-format" appSelect class="w-full" formControlName="format">
             @for (format of formatOptions; track format.value) {
               <option [value]="format.value">{{ format.label }}</option>
             }

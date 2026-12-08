@@ -50,11 +50,7 @@
         <div class="grid gap-4 sm:grid-cols-2">
           <div class="space-y-2">
             <label hlmLabel for="location-type">Type</label>
-            <select
-              id="location-type"
-              class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
-              formControlName="locationType"
-            >
+            <select id="location-type" appSelect class="w-full" formControlName="locationType">
               <option value="">Unclassified</option>
               @for (type of locationTypes; track type) {
                 <option [value]="type">{{ type }}</option>
@@ -64,14 +60,12 @@
 
           <div class="space-y-2">
             <label hlmLabel for="location-parent">Inside</label>
-            <select
-              id="location-parent"
-              class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
-              formControlName="parentId"
-            >
+            <select id="location-parent" appSelect class="w-full" formControlName="parentId">
               <option value="">Top level</option>
               @for (parent of parentOptions(); track parent.id) {
-                <option [value]="parent.id">{{ parent.name }}</option>
+                <option [value]="parent.id">
+                  {{ parent | locationPath: parentOptions() }}
+                </option>
               }
             </select>
           </div>

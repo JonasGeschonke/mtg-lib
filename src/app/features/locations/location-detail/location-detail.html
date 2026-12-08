@@ -246,7 +246,8 @@
                 <label hlmLabel for="edit-location-type">Type</label>
                 <select
                   id="edit-location-type"
-                  class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+                  appSelect
+                  class="w-full"
                   formControlName="locationType"
                 >
                   <option value="">Unclassified</option>
@@ -260,12 +261,15 @@
                 <label hlmLabel for="edit-location-parent">Inside</label>
                 <select
                   id="edit-location-parent"
-                  class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+                  appSelect
+                  class="w-full"
                   formControlName="parentId"
                 >
                   <option value="">Top level</option>
                   @for (parent of parentOptions(); track parent.id) {
-                    <option [value]="parent.id">{{ parent.name }}</option>
+                    <option [value]="parent.id">
+                      {{ parent | locationPath: parentOptions() }}
+                    </option>
                   }
                 </select>
               </div>
@@ -308,7 +312,8 @@
               <label hlmLabel for="move-destination">Destination</label>
               <select
                 id="move-destination"
-                class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+                appSelect
+                class="w-full"
                 formControlName="destinationId"
                 [attr.aria-invalid]="
                   moveForm.controls.destinationId.touched && moveForm.controls.destinationId.invalid
@@ -321,7 +326,9 @@
               >
                 <option value="">Choose a Location</option>
                 @for (destination of subtreeDestinationOptions(); track destination.id) {
-                  <option [value]="destination.id">{{ destination.name }}</option>
+                  <option [value]="destination.id">
+                    {{ destination | locationPath: subtreeDestinationOptions() }}
+                  </option>
                 }
               </select>
               @if (
@@ -390,7 +397,8 @@
               <label hlmLabel for="bulk-destination">Destination</label>
               <select
                 id="bulk-destination"
-                class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+                appSelect
+                class="w-full"
                 formControlName="destinationId"
                 [attr.aria-invalid]="
                   bulkForm.controls.destinationId.touched && bulkForm.controls.destinationId.invalid
@@ -403,7 +411,9 @@
               >
                 <option value="">Choose a Location</option>
                 @for (destination of destinationOptions(); track destination.id) {
-                  <option [value]="destination.id">{{ destination.name }}</option>
+                  <option [value]="destination.id">
+                    {{ destination | locationPath: destinationOptions() }}
+                  </option>
                 }
               </select>
               @if (
@@ -475,7 +485,8 @@
             <label hlmLabel for="delete-destination">Move contents to</label>
             <select
               id="delete-destination"
-              class="h-9 w-full rounded-md border border-input bg-transparent px-2.5 text-sm shadow-xs"
+              appSelect
+              class="w-full"
               [formControl]="deleteForm.controls.destinationId"
               [attr.aria-invalid]="
                 deleteForm.controls.destinationId.touched &&
@@ -490,7 +501,9 @@
             >
               <option value="">Choose a Location</option>
               @for (destination of subtreeDestinationOptions(); track destination.id) {
-                <option [value]="destination.id">{{ destination.name }}</option>
+                <option [value]="destination.id">
+                  {{ destination | locationPath: subtreeDestinationOptions() }}
+                </option>
               }
             </select>
             @if (
