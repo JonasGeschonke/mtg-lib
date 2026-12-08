@@ -198,7 +198,10 @@
         class="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground"
       >
         <p id="collection-result-count" role="status" aria-live="polite" aria-atomic="true">
-          @if (result.truncated) {
+          @if (view() === 'table') {
+            {{ result.total }} {{ result.total === 1 ? 'Card Copy' : 'Card Copies' }}, page
+            {{ result.page }} of {{ totalPages() }}
+          } @else if (result.truncated) {
             Showing the first {{ result.items.length }} of {{ result.total }} Card Copies, spanning
             {{ distinctCards() }} {{ distinctCards() === 1 ? 'Card' : 'Cards' }}
           } @else {
@@ -221,7 +224,7 @@
         </div>
       </div>
 
-      @if (result.truncated) {
+      @if (view() === 'list' && result.truncated) {
         <p class="mb-3 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
           Showing the first {{ result.items.length }} matching Card Copies. Narrow the filters to
           see the rest.
@@ -442,6 +445,15 @@
             </tbody>
           </table>
         </div>
+
+        <app-pagination
+          class="mt-4 gap-3"
+          [page]="page()"
+          [totalPages]="totalPages()"
+          [disabled]="loading()"
+          (previous)="search(result.page - 1)"
+          (next)="search(result.page + 1)"
+        />
       }
     }
   } @else {
