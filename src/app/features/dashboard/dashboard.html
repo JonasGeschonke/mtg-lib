@@ -1,23 +1,66 @@
 <app-page-header
   title="Dashboard"
-  description="A quick look at your Collection, Decks, and Locations."
-/>
-
-<div class="mt-6 grid gap-4 sm:grid-cols-3">
-  @for (stat of stats; track stat.label) {
-    <div hlmCard size="sm">
-      <div hlmCardHeader>
-        <p hlmCardDescription>{{ stat.label }}</p>
-        <p class="text-3xl font-semibold tracking-tight">{{ stat.value }}</p>
-      </div>
-    </div>
+  description="A quick look at your Collection, Decks, Locations, and active Loans."
+>
+  @if (refreshing()) {
+    <app-inline-busy label="Refreshing…" />
   }
-</div>
+  <button
+    hlmBtn
+    variant="outline"
+    type="button"
+    [disabled]="loading() || refreshing()"
+    (click)="load()"
+  >
+    <ng-icon name="lucideRefreshCw" aria-hidden="true" />
+    Refresh
+  </button>
+</app-page-header>
 
 <div class="mt-6">
-  <app-empty-state
-    icon="lucideLibrary"
-    title="No Card Copies yet"
-    description="Your Collection will appear here once Card Copies are added. Manual entry and imports arrive in later milestones."
-  />
+  @if (loading()) {
+    <app-loading-state label="Loading the Dashboard…" />
+  } @else if (counts(); as counts) {
+    @if (errorMessage(); as message) {
+      <div class="mb-6">
+        <app-inline-error
+          title="Dashboard could not be refreshed"
+          [message]="message"
+          [showRetry]="true"
+          (retry)="load()"
+        />
+      </div>
+    }
+
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      @for (stat of tiles(); track stat.key) {
+        <div hlmCard size="sm" [attr.data-stat]="stat.key">
+          <div hlmCardHeader>
+            <p hlmCardDescription>{{ stat.label }}</p>
+            <p class="text-3xl font-semibold tracking-tight" data-stat-value>{{ stat.value }}</p>
+            <p class="text-xs text-muted-foreground">{{ stat.hint }}</p>
+          </div>
+        </div>
+      }
+    </div>
+
+    @if (collectionEmpty()) {
+      <div class="mt-6">
+        <app-empty-state
+          icon="lucideLibrary"
+          title="No Card Copies yet"
+          description="Your Collection will appear here once you add Card Copies from the catalog or import a list."
+        >
+          <a hlmBtn routerLink="/search">Search the catalog</a>
+        </app-empty-state>
+      </div>
+    }
+  } @else if (errorMessage(); as message) {
+    <app-error-state
+      title="Dashboard could not be loaded"
+      [message]="message"
+      [showRetry]="true"
+      (retry)="load()"
+    />
+  }
 </div>
