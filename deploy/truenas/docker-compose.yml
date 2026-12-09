@@ -97,12 +97,42 @@ services:
         'log_min_messages=fatal',
       ]
 
+  # Gives the Supabase roles a password on every start, not only when db-data is empty.
+  #
+  # The db image's init scripts run once per data directory. A volume left behind by an earlier
+  # attempt therefore keeps `authenticator` and `supabase_auth_admin` without a password, and
+  # Auth and PostgREST fail with `password authentication failed` (SQLSTATE 28P01). This one-shot
+  # re-applies db/roles.sql unconditionally before Auth or PostgREST start.
+  db-init:
+    image: postgres:17-alpine
+    restart: 'no'
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ${STACK_DIR:-.}/db/roles.sql:/roles.sql:ro
+    # psql reads PGHOST, PGDATABASE, PGUSER, and PGPASSWORD from the environment, so no shell
+    # expansion is needed and the rendered TrueNAS YAML stays literal.
+    entrypoint: ['psql', '-v', 'ON_ERROR_STOP=1', '-f', '/roles.sql']
+    environment:
+      PGHOST: db
+      PGPORT: ${POSTGRES_PORT:-5432}
+      PGDATABASE: ${POSTGRES_DB:-postgres}
+      # The supabase/postgres image makes supabase_admin the superuser; `postgres` is not one and
+      # cannot alter the Supabase roles.
+      PGUSER: supabase_admin
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      # db/roles.sql reads this to build the ALTER USER statements.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+
   auth:
     image: ${AUTH_IMAGE:-supabase/gotrue:v2.199.0}
     restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
     environment:
       <<: *postgres-env
       GOTRUE_API_HOST: 0.0.0.0
@@ -156,6 +186,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
     environment:
       PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@db:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-postgres}
       PGRST_DB_SCHEMAS: ${PGRST_DB_SCHEMAS:-public,graphql_public}
