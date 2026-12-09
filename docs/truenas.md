@@ -11,7 +11,7 @@ The bundled stack is deliberately smaller than Supabase's reference stack:
 | `app`                       | The Angular build, served by nginx with runtime `config.json`.                            |
 | `gateway`                   | nginx API gateway for `/auth/v1`, `/rest/v1`, and `/functions/v1`. Replaces Envoy/Kong.   |
 | `db`                        | Supabase Postgres.                                                                        |
-| `db-init`                   | One-shot role-password repair. Runs on every start, before `auth` and `rest`.             |
+| `db-init`                   | One-shot role-password and JWT-setting sync. Runs before `auth` and `rest`.               |
 | `auth`                      | GoTrue, the only identity provider the app uses.                                          |
 | `rest`                      | PostgREST.                                                                                |
 | `functions`                 | Edge Runtime with `admin-users` and `scryfall-printing` mounted from this checkout.       |
@@ -195,7 +195,7 @@ All normal changes happen in `deploy/truenas/.env`. The Compose file builds publ
 | `ANON_KEY`                   | generated               | Public browser key. Must be signed with `JWT_SECRET`.                              | Re-generate together with `JWT_SECRET`.                                          |
 | `SERVICE_ROLE_KEY`           | generated               | Server-only key used by bootstrap, sync, smoke test, Studio, and Edge Functions.   | Re-generate together with `JWT_SECRET`.                                          |
 | `PG_META_CRYPTO_KEY`         | generated               | Encrypts Studio's saved Postgres connection.                                       | Only relevant with the `studio` profile.                                         |
-| `POSTGRES_DB`                | `postgres`              | Database name.                                                                     | Keep `postgres`; the first-boot scripts and images assume it.                    |
+| `POSTGRES_DB`                | `postgres`              | Database name.                                                                     | Keep `postgres`; the Supabase images and `db/jwt.sql` assume it.                 |
 | `POSTGRES_PORT`              | `5432`                  | Postgres port inside the Compose network.                                          | Keep `5432` unless you also change every connection URL.                         |
 | `PGRST_DB_SCHEMAS`           | `public,graphql_public` | Schemas exposed by PostgREST.                                                      | Leave as-is; the app uses `public`.                                              |
 | `PGRST_DB_MAX_ROWS`          | `1000`                  | Maximum rows per REST response.                                                    | Lower to reduce payloads; the app paginates.                                     |
@@ -219,8 +219,9 @@ in `docker-compose.yml` are pinned. Upgrade the Supabase images together, not on
 | `deploy/truenas/docker-compose.yml`      | Services, image tags, ports, healthchecks, volume mounts.                          |
 | `deploy/truenas/.env`                    | All instance-specific values and secrets. Never commit it.                         |
 | `deploy/truenas/gateway/nginx.conf`      | API routing, CORS, and proxy timeouts.                                             |
-| `deploy/truenas/db/roles.sql`            | Role passwords. Runs on first boot and on every start via `db-init`.               |
-| `deploy/truenas/db/jwt.sql`              | First-boot database JWT expiry setting. Same empty-volume rule.                    |
+| `deploy/truenas/db/roles.sql`            | Supabase role passwords. Applied by `db-init` on every start.                      |
+| `deploy/truenas/db/jwt.sql`              | Database `app.settings.jwt_exp`. Applied by `db-init` on every start.              |
+| `deploy/truenas/db/init.sh`              | Runs `roles.sql` and `jwt.sql` inside the `db-init` container.                     |
 | `deploy/truenas/migrate.sh`              | Migration runner and CLI-compatible migration bookkeeping.                         |
 | `deploy/truenas/functions/main/index.ts` | Edge Runtime router. Dispatch only; no JWT verification.                           |
 | `supabase/migrations/`                   | Schema. Applied by `migrate`, recorded in `supabase_migrations.schema_migrations`. |
@@ -300,6 +301,8 @@ docker compose build app
   `ix-mtg-lib_db-data` under the TrueNAS Apps UI. Back it up with `pg_dump`; see below.
 - If a mounted path is wrong, Compose creates an empty directory for a missing bind source and
   the container fails later. Check `docker compose config` to see the resolved paths.
+- Keep the files under `deploy/truenas/db/` readable by the containers. `db-init` runs as root,
+  so mode `600` is fine there, but `chmod 644` avoids surprises if a file is mounted elsewhere.
 
 ### Port conflicts
 
@@ -485,23 +488,65 @@ The functions service uses `SUPABASE_URL=http://gateway:8000`, not the public LA
 hairpin NAT. Do not change it to `PUBLIC_HOST`. The app in the browser, by contrast, must use the
 public LAN URL.
 
-### Auth is unhealthy: `password authentication failed for user "supabase_auth_admin"`
-
-The database log makes the cause explicit:
+### Auth fails with `must be owner of function uid` (SQLSTATE 42501)
 
 ```text
+running db migrations: error executing migrations/00_init_auth_schema.up.sql
+... create or replace function auth.uid() ...
+ERROR: must be owner of function uid (SQLSTATE 42501)
+```
+
+This is the signature of a database whose **first initialization did not finish**. The
+`supabase/postgres` image runs its own dbmate migrations on first boot; one of them
+(`20211124212715_update-auth-owner.sql`) transfers `auth.uid`, `auth.role`, and `auth.email` to
+`supabase_auth_admin`. If the init sequence aborts before that migration, the functions stay owned
+by `postgres`, and GoTrue cannot replace them.
+
+A later start does not repair it: the data directory already exists, so Postgres logs
+`Skipping initialization` and never resumes the interrupted migrations. `db-init` cannot fix this
+either, because the missing migration belongs to the image.
+
+Find the step that aborted near the top of the same database log. A common cause in earlier
+versions of this stack was:
+
+```text
+docker-entrypoint-initdb.d/migrate.sh: running .../init-scripts/99-jwt.sql
+psql: error: .../init-scripts/99-jwt.sql: Permission denied
 PostgreSQL Database directory appears to contain a database; Skipping initialization
+```
+
+The image's init script runs as the `postgres` user, which cannot read a host file that is mode
+`600` (for example after `git clone` with a restrictive `umask`) or blocked by dataset ACLs. The
+init then aborts right before the `migrations/` directory, which is where function ownership is
+fixed. The current Compose file mounts nothing into `/docker-entrypoint-initdb.d`, so this no
+longer happens.
+
+The database has no usable schema at this point. Recreate the volume:
+
+```bash
+cd /mnt/tank/apps/mtg-lib/deploy/truenas
+sudo midclt call --job app.delete mtg-lib '{"force_remove_custom_app": true}'
+sudo docker ps -aq --filter name=ix-mtg-lib | xargs -r sudo docker rm -f
+sudo docker volume rm ix-mtg-lib_db-data ix-mtg-lib_deno-cache 2>/dev/null || true
+```
+
+Then reinstall with a freshly rendered `truenas-app.yaml`. With the current Compose file nothing is
+mounted into the image's init directory, so its migration sequence always runs to completion.
+
+For the shell workflow the equivalent is `docker compose down -v`.
+
+### Auth is unhealthy: `password authentication failed for user "supabase_auth_admin"`
+
+```text
 ... FATAL: password authentication failed for user "supabase_auth_admin"
 ... DETAIL: User "supabase_auth_admin" has no password assigned.
 ```
 
-The data directory was already initialized, so the image skipped its init scripts and
-`db/roles.sql` never ran. This happens when a `db-data` volume survives from an earlier attempt, or
-when the first initialization aborted partway through.
+The Supabase roles have no password. The `db-init` service applies the role passwords on every
+start, before `auth` and `rest`, so an updated Compose file repairs an existing volume without
+deleting it.
 
-`db-init` re-applies `db/roles.sql` on every start, before `auth` and `rest`, so a corrected
-Compose file repairs an existing volume without deleting it. Re-render the TrueNAS YAML (or pull
-the checkout for the shell workflow) so `db-init` exists, then start the app again:
+Re-render the TrueNAS YAML (or pull the checkout for the shell workflow), then start the app again:
 
 ```bash
 cd /mnt/tank/apps/mtg-lib/deploy/truenas
@@ -510,45 +555,28 @@ git pull
 grep -n 'db-init' truenas-app.yaml
 ```
 
-Look at its result with `docker compose logs db-init`; it should print several `ALTER ROLE` lines
+Check the result with `docker compose logs db-init`; it should print several `ALTER ROLE` lines
 and exit 0.
 
-If `db-init` itself fails with `password authentication failed for user "supabase_admin"`, the
-volume was initialized with a different `POSTGRES_PASSWORD` than the one now in `.env` and the
-rendered YAML. On a failed first install there is no data to keep, so start clean:
+If `db-init` fails with `password authentication failed for user "supabase_admin"`, the volume was
+initialized with a different `POSTGRES_PASSWORD` than the one now in `.env` and the rendered YAML.
+On a failed first install there is no data to keep, so recreate the volume as shown in the previous
+section.
+
+If you have real data and cannot delete the volume, run the repair by hand from the stack directory:
 
 ```bash
-cd /mnt/tank/apps/mtg-lib/deploy/truenas
-
-# Show the actual project resources first.
-sudo docker ps -a --format '{{.Names}} {{.Status}}' | grep mtg-lib
-sudo docker volume ls | grep mtg-lib
-
-# Remove the failed TrueNAS app (it has no usable data):
-sudo midclt call --job app.delete mtg-lib '{"force_remove_custom_app": true}'
-
-# Remove any leftover containers, then the volumes:
-sudo docker ps -aq --filter name=ix-mtg-lib | xargs -r sudo docker rm -f
-sudo docker volume rm ix-mtg-lib_db-data ix-mtg-lib_deno-cache 2>/dev/null || true
+docker compose run --rm db-init
 ```
 
-Then reinstall from the UI with the freshly rendered `truenas-app.yaml`.
-
-For the shell workflow the equivalent is `docker compose down -v`, which deletes the database.
-
-If you have real data and cannot delete the volume, repair the role passwords by hand. The
-`supabase/postgres` image makes `supabase_admin` the superuser, not `postgres`:
-
-```bash
-sudo docker exec -e PGPASSWORD="$POSTGRES_PASSWORD" ix-mtg-lib-db-1 \
-  psql -U supabase_admin -d postgres -f /docker-entrypoint-initdb.d/init-scripts/99-roles.sql
-```
+`db-init` connects as `supabase_admin`. That is the superuser in the `supabase/postgres` image;
+`postgres` is not and cannot alter the Supabase roles.
 
 ### Postgres password changed but Auth still fails
 
-`db/jwt.sql` runs only when `db-data` is empty, and the superuser password itself is fixed at first
-initialization. `db-init` keeps the Supabase roles in sync with `POSTGRES_PASSWORD` on every start,
-but if the _superuser_ password no longer matches, `db-init` cannot connect.
+`db-init` keeps the Supabase roles and `app.settings.jwt_exp` in sync with `POSTGRES_PASSWORD` and
+`JWT_EXPIRY` on every start. The **superuser** password itself, however, is fixed at first
+initialization, so if it no longer matches, `db-init` cannot connect.
 
 Either keep the original `POSTGRES_PASSWORD`, or update the superuser password deliberately from
 inside the container over the local socket, then update `.env` and recreate the stack:

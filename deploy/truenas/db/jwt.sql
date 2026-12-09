@@ -1,8 +1,7 @@
--- Runs once, when the Postgres data volume is first initialized.
+-- Runs on every start through the `db-init` service, as supabase_admin.
 --
 -- Supabase expects app.settings.jwt_exp on the database. mtg-lib keeps the database name fixed
--- at "postgres" for this reason; changing POSTGRES_DB after first boot needs this script updated
--- and the database recreated.
+-- at "postgres" for this reason; changing POSTGRES_DB needs this script updated.
 
 \set jwt_exp `echo "$JWT_EXP"`
 

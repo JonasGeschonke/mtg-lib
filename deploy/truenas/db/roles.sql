@@ -1,5 +1,5 @@
--- Runs on first boot through the db image's init scripts, and on every start through the
--- `db-init` service, so a data volume from an earlier attempt is repaired instead of failing.
+-- Runs on every start through the `db-init` service, as supabase_admin. Not part of the
+-- Postgres image's init sequence: a failing script there aborts the image's own migrations.
 --
 -- GoTrue, PostgREST, and Studio connect as their dedicated Supabase roles. The reference stack
 -- sets those passwords to POSTGRES_PASSWORD; do the same here so the whole stack has one database
