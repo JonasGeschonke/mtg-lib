@@ -477,8 +477,31 @@ user's browser, not just from another container.
 
 - `502`: the gateway cannot reach `auth`, `rest`, or `functions`. Check `docker compose ps` and
   the target container's logs.
-- CORS: changes to `gateway/nginx.conf` need a gateway recreate:
+- CORS: changes to `gateway/nginx.conf` need a gateway restart or recreate:
   `docker compose up -d --force-recreate gateway`.
+- A specific header is rejected, for example:
+
+  ```text
+  header 'accept-profile' is not allowed according to header
+  'Access-Control-Allow-Headers' from CORS preflight response
+  ```
+
+  Every header the browser sends must be listed in `Access-Control-Allow-Headers` in
+  `deploy/truenas/gateway/nginx.conf`. Newer `@supabase/supabase-js` versions send
+  `accept-profile` and `content-profile` on every PostgREST request. After editing the file,
+  restart the gateway and reload the page; browsers cache preflight results, so a hard refresh may
+  be needed.
+
+- CORS request did not succeed / `Status code: (null)`: the request produced no response at all.
+  Usually this is a preflight that failed, a connection to the wrong host, or a request aborted
+  while the page was still loading. Confirm the gateway is what answers on the API port:
+
+  ```bash
+  curl -i -X OPTIONS http://truenas:8000/rest/v1/ \
+    -H 'Origin: http://truenas:18080' \
+    -H 'Access-Control-Request-Method: GET' | head -20
+  ```
+
 - Edge Functions: check `docker compose logs functions`; a function that throws during startup
   appears as a 503 from the runtime.
 
