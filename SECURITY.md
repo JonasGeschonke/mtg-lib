@@ -7,10 +7,10 @@ the latest tagged version.
 
 ## Reporting a vulnerability
 
-**Do not open a public issue.** Report vulnerabilities through GitHub's private vulnerability
-reporting:
-
-<https://github.com/JonasGeschonke/mtg-lib/security/advisories/new>
+**Do not open a public issue with vulnerability details.** Contact the maintainer privately through
+GitHub, for example by using the contact options on
+[@JonasGeschonke](https://github.com/JonasGeschonke)'s profile. If you cannot find a private
+channel, open a minimal issue asking for one, without disclosing the vulnerability or its impact.
 
 Include the affected version or commit, reproduction steps, and the impact you expect. You should
 receive an acknowledgement within seven days. Please allow time for a fix and a release before
