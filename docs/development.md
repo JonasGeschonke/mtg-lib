@@ -442,6 +442,7 @@ bun run lint
 bun run typecheck
 bun run test:ci
 bun run build
+bun run website:build
 ```
 
 Production output is written to `dist/mtg-lib/browser/`. Serve it with any static file server
@@ -460,4 +461,5 @@ libs/ui/                spartan.ng helm components (generated, vendored)
 public/                 runtime config example and static assets
 scripts/                runtime config generation and the catalog sync job
 supabase/               local Supabase config, migrations, Edge Functions, and tests
+website/                Astro Starlight project website
 ```

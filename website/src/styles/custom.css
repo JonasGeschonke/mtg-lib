@@ -1,0 +1,51 @@
+/* MTG Library branding for Starlight. Accent colours are arcane indigo in both
+   themes, with a light glow on the splash hero. */
+:root {
+  --sl-color-accent-low: #e8e1ff;
+  --sl-color-accent: #5b3bd6;
+  --sl-color-accent-high: #241653;
+  --sl-color-text-accent: #4a2fc0;
+
+  --sl-color-bg: #fdfcff;
+  --sl-color-bg-nav: #f7f4ff;
+  --sl-color-bg-sidebar: #faf8ff;
+}
+
+:root[data-theme='dark'] {
+  --sl-color-accent-low: #241653;
+  --sl-color-accent: #9b83ff;
+  --sl-color-accent-high: #ded5ff;
+  --sl-color-text-accent: #b9a8ff;
+
+  --sl-color-bg: #100c22;
+  --sl-color-bg-nav: #140f2b;
+  --sl-color-bg-sidebar: #140f2b;
+}
+
+.site-title {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* Give the splash hero a subtle arcane glow without hiding the logo. */
+.hero {
+  padding-inline: 1rem;
+  border-radius: 1.5rem;
+}
+
+:root[data-theme='dark'] .hero {
+  background: radial-gradient(circle at 20% 0%, rgb(91 59 214 / 22%), transparent 55%);
+}
+
+:root[data-theme='light'] .hero {
+  background: radial-gradient(circle at 20% 0%, rgb(232 225 255 / 80%), transparent 55%);
+}
+
+.hero img {
+  filter: drop-shadow(0 1.25rem 2rem rgb(23 16 52 / 30%));
+}
+
+/* Home page feature cards pick up the indigo accent. */
+.sl-markdown-content .card {
+  border-color: color-mix(in oklab, var(--sl-color-accent) 30%, var(--sl-color-hairline));
+}

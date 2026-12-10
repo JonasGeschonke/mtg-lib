@@ -49,6 +49,9 @@ jobs:
       - name: Build
         run: bun run build
 
+      - name: Build website
+        run: bun run website:build
+
   database:
     name: Migrations and database tests
     runs-on: ubuntu-latest

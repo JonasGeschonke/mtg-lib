@@ -1,0 +1,39 @@
+---
+title: MTG Library
+description: 'A self-hosted library for Magic: The Gathering.'
+template: splash
+hero:
+  tagline: Track every Card Copy, know where it is, and build decks from what you own.
+  image:
+    file: ../../assets/logo.svg
+    alt: MTG Library logo
+  actions:
+    - text: Get started
+      link: getting-started/
+      icon: right-arrow
+      variant: primary
+    - text: View on GitHub
+      link: https://github.com/JonasGeschonke/mtg-lib
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+<CardGrid>
+  <Card title="Copy-level collection" icon="star">
+    Track finish, condition, language, Location, Owner, and Custodian for every Card Copy, with a
+    full Movement history.
+  </Card>
+  <Card title="Local catalog" icon="open-book">
+    Search a local Scryfall mirror by name, type line, colour identity, mana value, set, rarity,
+    keyword, and more.
+  </Card>
+  <Card title="Deck building" icon="rocket">
+    Plan Commander decks from what you actually own, with conflict warnings and a decklist review
+    against your collection.
+  </Card>
+</CardGrid>
+
+MTG Library is built for a small trusted group on your own network. It is self-hosted,
+Angular-powered, and backed by Supabase.

@@ -18,6 +18,9 @@
 > **v1.0.0 is released.** The app is LAN-only by design for a small trusted group. See
 > [`docs/future-work.md`](docs/future-work.md) for what is deliberately out of scope.
 
+The project website lives at <https://jonasgeschonke.github.io/mtg-lib/>. It is built from
+[`website/`](website/) with Astro Starlight and deployed to GitHub Pages on every merge to `master`.
+
 ## Features
 
 |                               |                                                                                                                                                                      |
@@ -38,6 +41,7 @@
 - Tailwind CSS 4
 - Supabase
 - Bun 1.3
+- Astro Starlight for the project website
 
 > **Use Bun, not npm.** Run `bun install`, `bun run <script>`, and `bunx <command>` for every
 > project task. Do not add or commit a `package-lock.json`.
@@ -68,6 +72,16 @@ bun run build
 
 CI runs these on every pull request. Database migrations and RLS tests run in a separate Supabase
 job, and the optional smoke test is documented in [`docs/deployment.md`](docs/deployment.md).
+
+## Website
+
+The docs site in [`website/`](website/) is an Astro Starlight app managed by the root Bun
+workspace. Preview it with `bun run website:dev`, build it with `bun run website:build`, and
+preview the static output with `bun run website:preview`.
+
+The deploy workflow sets `SITE_URL` and `SITE_BASE` from GitHub Pages, so a custom domain only
+needs to be configured in the repository's Pages settings. To build for a different origin
+locally, override those environment variables (for example `SITE_BASE=/`).
 
 ## Deploy
 

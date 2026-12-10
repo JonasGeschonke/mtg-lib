@@ -33,6 +33,7 @@ bun run lint
 bun run typecheck
 bun run test:ci
 bun run build
+bun run website:build
 ```
 
 If you change `supabase/migrations/` or SQL tests, also run:
