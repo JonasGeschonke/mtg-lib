@@ -2,7 +2,7 @@
   "name": "mtg-lib",
   "version": "1.0.0",
   "description": "A self-hosted library for Magic: The Gathering. Keep track of your inventory and build decks.",
-  "license": "MIT",
+  "license": "LGPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/JonasGeschonke/mtg-lib.git"

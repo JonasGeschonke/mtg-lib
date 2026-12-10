@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/JonasGeschonke/mtg-lib/actions/workflows/ci.yml"><img src="https://github.com/JonasGeschonke/mtg-lib/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://github.com/JonasGeschonke/mtg-lib/releases"><img src="https://img.shields.io/badge/status-v1.0.0-brightgreen" alt="v1.0.0" /></a>
-  <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" />
+  <img src="https://img.shields.io/badge/license-LGPL--3.0-blue" alt="LGPL v3.0 license" />
   <img src="https://img.shields.io/badge/Angular-22-DD0031?logo=angular&logoColor=white" alt="Angular 22" />
   <img src="https://img.shields.io/badge/Supabase-self--hosted%20%7C%20Cloud-3FCF8E?logo=supabase&logoColor=white" alt="Supabase" />
   <img src="https://img.shields.io/badge/Bun-1.3-000000?logo=bun&logoColor=white" alt="Bun 1.3" />
@@ -108,5 +108,5 @@ internet without reading [`docs/future-work.md`](docs/future-work.md) first.
 ---
 
 <p align="center">
-  <sub>MIT licensed · <a href="CHANGELOG.md">Changelog</a> · <a href="LICENSE">License</a> · <a href="SECURITY.md">Security</a> · <a href="CONTRIBUTING.md">Contributing</a></sub>
+  <sub>LGPL-3.0 licensed · <a href="CHANGELOG.md">Changelog</a> · <a href="LICENSE">License</a> · <a href="SECURITY.md">Security</a> · <a href="CONTRIBUTING.md">Contributing</a></sub>
 </p>
