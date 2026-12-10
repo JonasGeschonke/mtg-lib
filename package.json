@@ -1,6 +1,12 @@
 {
   "name": "mtg-lib",
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "description": "A self-hosted library for Magic: The Gathering. Keep track of your inventory and build decks.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JonasGeschonke/mtg-lib.git"
+  },
   "scripts": {
     "ng": "ng",
     "start": "bun run config:ensure && ng serve",
