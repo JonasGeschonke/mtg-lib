@@ -449,6 +449,17 @@ Production output is written to `dist/mtg-lib/browser/`. Serve it with any stati
 that falls back to `index.html` for unknown paths; the production container in
 `docs/deployment.md` does this and injects `config.json` at startup.
 
+## Documentation website
+
+The project website publishes the user-facing guides in `docs/`, the decisions in `docs/adr/`, and
+`GLOSSARY.md`. `bun run docs:sync` regenerates the Starlight content from those files, and both
+`bun run website:dev` and `bun run website:build` run it first. Keep the source in `docs/` and
+`GLOSSARY.md`; do not edit the generated files under `website/src/content/docs/`. `docs/agents/` is
+agent-facing and is not published.
+
+The sync derives each page title from its H1, rewrites relative `.md` links to site routes, and
+validates cross-document links and anchors. A broken link fails the website build.
+
 ## Project layout
 
 ```
@@ -459,7 +470,7 @@ src/app/
   shared/ui/            empty, loading, error, and page-header primitives
 libs/ui/                spartan.ng helm components (generated, vendored)
 public/                 runtime config example and static assets
-scripts/                runtime config generation and the catalog sync job
+scripts/                runtime config, docs-site sync, and the catalog sync job
 supabase/               local Supabase config, migrations, Edge Functions, and tests
 website/                Astro Starlight project website
 ```

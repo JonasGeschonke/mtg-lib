@@ -8,3 +8,5 @@ supabase/config.jsonc
 .agents
 skills
 skills-lock.json
+website/src/content/docs/*.md
+website/src/content/docs/adr
