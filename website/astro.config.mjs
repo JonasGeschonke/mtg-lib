@@ -16,11 +16,6 @@ export default defineConfig({
     starlight({
       title: 'MTG Library',
       description: 'A self-hosted library for Magic: The Gathering.',
-      logo: {
-        src: './src/assets/logo.svg',
-        alt: 'MTG Library',
-      },
-      favicon: '/favicon.svg',
       customCss: ['./src/styles/custom.css'],
       social: [
         {

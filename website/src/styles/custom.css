@@ -1,25 +1,165 @@
-/* MTG Library branding for Starlight. Accent colours are arcane indigo in both
-   themes, with a light glow on the splash hero. */
+/* MTG Library branding for Starlight. The warm neutral, ink, and olive palettes
+   below are wired into Starlight's colour variables for light and dark themes. */
 :root {
-  --sl-color-accent-low: #e8e1ff;
-  --sl-color-accent: #5b3bd6;
-  --sl-color-accent-high: #241653;
-  --sl-color-text-accent: #4a2fc0;
+  --text-50: hsl(17, 28%, 95%);
+  --text-100: hsl(14, 25%, 90%);
+  --text-200: hsl(15, 27%, 80%);
+  --text-300: hsl(15, 27%, 70%);
+  --text-400: hsl(15, 27%, 60%);
+  --text-500: hsl(15, 27%, 50%);
+  --text-600: hsl(15, 27%, 40%);
+  --text-700: hsl(15, 27%, 30%);
+  --text-800: hsl(15, 27%, 20%);
+  --text-900: hsl(14, 25%, 10%);
+  --text-950: hsl(17, 28%, 5%);
 
-  --sl-color-bg: #fdfcff;
-  --sl-color-bg-nav: #f7f4ff;
-  --sl-color-bg-sidebar: #faf8ff;
+  --background-50: hsl(20, 23%, 95%);
+  --background-100: hsl(16, 22%, 90%);
+  --background-200: hsl(14, 22%, 80%);
+  --background-300: hsl(15, 22%, 70%);
+  --background-400: hsl(15, 22%, 60%);
+  --background-500: hsl(15, 22%, 50%);
+  --background-600: hsl(15, 22%, 40%);
+  --background-700: hsl(15, 22%, 30%);
+  --background-800: hsl(14, 22%, 20%);
+  --background-900: hsl(16, 22%, 10%);
+  --background-950: hsl(10, 23%, 5%);
+
+  --primary-50: hsl(10, 23%, 95%);
+  --primary-100: hsl(9, 25%, 90%);
+  --primary-200: hsl(10, 24%, 80%);
+  --primary-300: hsl(10, 24%, 70%);
+  --primary-400: hsl(10, 24%, 60%);
+  --primary-500: hsl(10, 24%, 50%);
+  --primary-600: hsl(10, 24%, 40%);
+  --primary-700: hsl(10, 24%, 30%);
+  --primary-800: hsl(10, 24%, 20%);
+  --primary-900: hsl(9, 25%, 10%);
+  --primary-950: hsl(10, 23%, 5%);
+
+  --secondary-50: hsl(12, 20%, 95%);
+  --secondary-100: hsl(13, 18%, 90%);
+  --secondary-200: hsl(13, 18%, 80%);
+  --secondary-300: hsl(16, 18%, 70%);
+  --secondary-400: hsl(15, 18%, 60%);
+  --secondary-500: hsl(15, 18%, 50%);
+  --secondary-600: hsl(15, 18%, 40%);
+  --secondary-700: hsl(16, 18%, 30%);
+  --secondary-800: hsl(13, 18%, 20%);
+  --secondary-900: hsl(13, 18%, 10%);
+  --secondary-950: hsl(24, 20%, 5%);
+
+  --accent-50: hsl(84, 20%, 95%);
+  --accent-100: hsl(73, 18%, 90%);
+  --accent-200: hsl(78, 20%, 80%);
+  --accent-300: hsl(77, 19%, 70%);
+  --accent-400: hsl(77, 19%, 60%);
+  --accent-500: hsl(77, 19%, 50%);
+  --accent-600: hsl(77, 19%, 40%);
+  --accent-700: hsl(77, 19%, 30%);
+  --accent-800: hsl(78, 20%, 20%);
+  --accent-900: hsl(73, 18%, 10%);
+  --accent-950: hsl(72, 20%, 5%);
+
+  --sl-color-white: var(--text-950);
+  --sl-color-gray-1: var(--text-900);
+  --sl-color-gray-2: var(--text-800);
+  --sl-color-gray-3: var(--text-700);
+  --sl-color-gray-4: var(--text-600);
+  --sl-color-gray-5: var(--background-200);
+  --sl-color-gray-6: var(--background-100);
+  --sl-color-gray-7: var(--background-50);
+  --sl-color-black: var(--background-50);
+
+  --sl-color-accent-low: var(--accent-100);
+  --sl-color-accent: var(--accent-600);
+  --sl-color-accent-high: var(--accent-900);
+  --sl-color-text-accent: var(--accent-700);
+
+  --sl-color-bg: var(--background-50);
+  --sl-color-bg-nav: var(--background-100);
+  --sl-color-bg-sidebar: var(--background-50);
 }
 
 :root[data-theme='dark'] {
-  --sl-color-accent-low: #241653;
-  --sl-color-accent: #9b83ff;
-  --sl-color-accent-high: #ded5ff;
-  --sl-color-text-accent: #b9a8ff;
+  --text-50: hsl(10, 23%, 5%);
+  --text-100: hsl(14, 25%, 10%);
+  --text-200: hsl(16, 25%, 20%);
+  --text-300: hsl(15, 25%, 30%);
+  --text-400: hsl(14, 25%, 40%);
+  --text-500: hsl(15, 25%, 50%);
+  --text-600: hsl(14, 25%, 60%);
+  --text-700: hsl(15, 25%, 70%);
+  --text-800: hsl(16, 25%, 80%);
+  --text-900: hsl(14, 25%, 90%);
+  --text-950: hsl(20, 23%, 95%);
 
-  --sl-color-bg: #100c22;
-  --sl-color-bg-nav: #140f2b;
-  --sl-color-bg-sidebar: #140f2b;
+  --background-50: hsl(10, 23%, 5%);
+  --background-100: hsl(14, 25%, 10%);
+  --background-200: hsl(12, 24%, 20%);
+  --background-300: hsl(13, 24%, 30%);
+  --background-400: hsl(12, 24%, 40%);
+  --background-500: hsl(13, 24%, 50%);
+  --background-600: hsl(12, 24%, 60%);
+  --background-700: hsl(13, 24%, 70%);
+  --background-800: hsl(13, 24%, 80%);
+  --background-900: hsl(14, 25%, 90%);
+  --background-950: hsl(20, 23%, 95%);
+
+  --primary-50: hsl(10, 23%, 5%);
+  --primary-100: hsl(9, 25%, 10%);
+  --primary-200: hsl(10, 24%, 20%);
+  --primary-300: hsl(10, 24%, 30%);
+  --primary-400: hsl(10, 24%, 40%);
+  --primary-500: hsl(10, 24%, 50%);
+  --primary-600: hsl(10, 24%, 60%);
+  --primary-700: hsl(10, 24%, 70%);
+  --primary-800: hsl(10, 24%, 80%);
+  --primary-900: hsl(9, 25%, 90%);
+  --primary-950: hsl(10, 23%, 95%);
+
+  --secondary-50: hsl(24, 20%, 5%);
+  --secondary-100: hsl(13, 18%, 10%);
+  --secondary-200: hsl(13, 18%, 20%);
+  --secondary-300: hsl(16, 18%, 30%);
+  --secondary-400: hsl(15, 18%, 40%);
+  --secondary-500: hsl(15, 18%, 50%);
+  --secondary-600: hsl(15, 18%, 60%);
+  --secondary-700: hsl(16, 18%, 70%);
+  --secondary-800: hsl(13, 18%, 80%);
+  --secondary-900: hsl(13, 18%, 90%);
+  --secondary-950: hsl(12, 20%, 95%);
+
+  --accent-50: hsl(72, 20%, 5%);
+  --accent-100: hsl(80, 18%, 10%);
+  --accent-200: hsl(78, 20%, 20%);
+  --accent-300: hsl(79, 19%, 30%);
+  --accent-400: hsl(77, 19%, 40%);
+  --accent-500: hsl(78, 19%, 50%);
+  --accent-600: hsl(77, 19%, 60%);
+  --accent-700: hsl(79, 19%, 70%);
+  --accent-800: hsl(78, 20%, 80%);
+  --accent-900: hsl(80, 18%, 90%);
+  --accent-950: hsl(84, 20%, 95%);
+
+  --sl-color-white: var(--text-950);
+  --sl-color-gray-1: var(--text-900);
+  --sl-color-gray-2: var(--text-800);
+  --sl-color-gray-3: var(--text-700);
+  --sl-color-gray-4: var(--text-600);
+  --sl-color-gray-5: var(--background-300);
+  --sl-color-gray-6: var(--background-200);
+  --sl-color-gray-7: var(--background-100);
+  --sl-color-black: var(--background-50);
+
+  --sl-color-accent-low: var(--accent-100);
+  --sl-color-accent: var(--accent-500);
+  --sl-color-accent-high: var(--accent-900);
+  --sl-color-text-accent: var(--accent-800);
+
+  --sl-color-bg: var(--background-50);
+  --sl-color-bg-nav: var(--background-100);
+  --sl-color-bg-sidebar: var(--background-100);
 }
 
 .site-title {
@@ -27,25 +167,29 @@
   letter-spacing: -0.01em;
 }
 
-/* Give the splash hero a subtle arcane glow without hiding the logo. */
+/* Give the splash hero a subtle glow. */
 .hero {
   padding-inline: 1rem;
   border-radius: 1.5rem;
 }
 
 :root[data-theme='dark'] .hero {
-  background: radial-gradient(circle at 20% 0%, rgb(91 59 214 / 22%), transparent 55%);
+  background: radial-gradient(
+    circle at 20% 0%,
+    color-mix(in oklab, var(--sl-color-accent) 25%, transparent),
+    transparent 55%
+  );
 }
 
 :root[data-theme='light'] .hero {
-  background: radial-gradient(circle at 20% 0%, rgb(232 225 255 / 80%), transparent 55%);
+  background: radial-gradient(
+    circle at 20% 0%,
+    color-mix(in oklab, var(--sl-color-accent-low) 85%, transparent),
+    transparent 55%
+  );
 }
 
-.hero img {
-  filter: drop-shadow(0 1.25rem 2rem rgb(23 16 52 / 30%));
-}
-
-/* Home page feature cards pick up the indigo accent. */
+/* Home page feature cards pick up the olive accent. */
 .sl-markdown-content .card {
   border-color: color-mix(in oklab, var(--sl-color-accent) 30%, var(--sl-color-hairline));
 }
