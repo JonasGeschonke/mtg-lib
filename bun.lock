@@ -32,6 +32,7 @@
         "@types/bun": "^1.4.5",
         "angular-eslint": "22.8.0",
         "eslint": "^10.14.0",
+        "github-slugger": "^2.0.0",
         "jsdom": "^31.0.0",
         "postcss": "^8.5.33",
         "prettier": "^3.8.1",
