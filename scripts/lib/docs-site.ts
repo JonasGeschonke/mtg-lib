@@ -5,8 +5,7 @@
  * `website/src/content/docs/` before each build, never committed. This module
  * derives titles from each document's H1, rewrites relative `.md` links to the
  * published routes, validates cross-document links (including anchors), and
- * adds a small reference footer that points readers at the glossary and the
- * ADRs a guide mentions.
+ * adds a small reference footer that points readers at the glossary.
  */
 
 import GithubSlugger from 'github-slugger';
@@ -18,7 +17,7 @@ const DEFAULT_BRANCH = 'main';
 export interface DocInput {
   /** Repository-relative source path, for example `docs/deployment.md`. */
   readonly path: string;
-  /** Starlight slug, for example `deployment` or `adr/0013-...`. */
+  /** Starlight slug, for example `deployment`. */
   readonly slug: string;
   readonly markdown: string;
 }
@@ -69,11 +68,10 @@ function stripFrontmatter(markdown: string): string {
 export function buildGeneratedDocs(inputs: readonly DocInput[]): GeneratedDoc[] {
   const parsed = inputs.map((input) => parseDoc(input));
   const byPath = new Map(parsed.map((doc) => [normalisePath(doc.path), doc]));
-  const adrByNumber = adrIndex(parsed);
 
   return parsed.map((doc) => {
     const body = rewriteLinks(doc, byPath);
-    const content = isGuide(doc) ? `${body.trimEnd()}\n${referenceFooter(doc, adrByNumber)}` : body;
+    const content = isGuide(doc) ? `${body.trimEnd()}\n${referenceFooter(doc)}` : body;
 
     return {
       sourcePath: doc.path,
@@ -123,45 +121,12 @@ function rewriteLinks(doc: ParsedDoc, byPath: ReadonlyMap<string, ParsedDoc>): s
   });
 }
 
-function adrIndex(docs: readonly ParsedDoc[]): ReadonlyMap<string, ParsedDoc> {
-  const byNumber = new Map<string, ParsedDoc>();
-
-  for (const doc of docs) {
-    const number = /^docs\/adr\/(\d{4})-[^/]+\.md$/.exec(doc.path)?.[1];
-    if (number !== undefined) byNumber.set(number, doc);
-  }
-
-  return byNumber;
-}
-
-function referenceFooter(doc: ParsedDoc, adrByNumber: ReadonlyMap<string, ParsedDoc>): string {
-  const lines = ['', '## Reference', '', `- [Glossary](${relativePageUrl(doc.slug, 'glossary')})`];
-
-  for (const number of referencedAdrNumbers(doc.body)) {
-    const adr = adrByNumber.get(number);
-    if (adr === undefined) {
-      throw new Error(`docs-site: ADR ${number} referenced in ${doc.path} does not exist`);
-    }
-    lines.push(`- [ADR ${number}: ${adr.title}](${relativePageUrl(doc.slug, adr.slug)})`);
-  }
-
-  return `${lines.join('\n')}\n`;
-}
-
-function referencedAdrNumbers(body: string): string[] {
-  const numbers = new Set<string>();
-
-  forEachLineOutsideFences(body, (line) => {
-    for (const match of stripInlineCode(line).matchAll(/\bADR\s+(\d{4})\b/g)) {
-      numbers.add(match[1]);
-    }
-  });
-
-  return [...numbers];
+function referenceFooter(doc: ParsedDoc): string {
+  return `\n## Reference\n\n- [Glossary](${relativePageUrl(doc.slug, 'glossary')})\n`;
 }
 
 function isGuide(doc: ParsedDoc): boolean {
-  return !doc.slug.startsWith('adr/') && doc.slug !== 'glossary';
+  return doc.slug !== 'glossary';
 }
 
 function headingsIn(body: string): string[] {
@@ -293,10 +258,6 @@ function normalisePath(path: string): string {
 
 function isFence(line: string): boolean {
   return /^\s*(?:```|~~~)/.test(line);
-}
-
-function stripInlineCode(line: string): string {
-  return line.replace(/`+[^`]*?`+/g, '');
 }
 
 function stripInlineMarkdown(text: string): string {

@@ -18,7 +18,7 @@ export default defineConfig({
       description: 'A self-hosted library for Magic: The Gathering.',
       customCss: ['./src/styles/custom.css'],
       // Starlight provides Pagefind search, Expressive Code syntax highlighting,
-      // and code-copy buttons by default. Generated guides and ADRs are indexed.
+      // and code-copy buttons by default. Generated guides are indexed.
       social: [
         {
           icon: 'github',
@@ -56,13 +56,7 @@ export default defineConfig({
         },
         {
           label: 'Reference',
-          items: [
-            { label: 'Glossary', slug: 'glossary' },
-            {
-              label: 'Architecture decisions',
-              items: [{ autogenerate: { directory: 'adr' } }],
-            },
-          ],
+          items: [{ label: 'Glossary', slug: 'glossary' }],
         },
       ],
       editLink: {

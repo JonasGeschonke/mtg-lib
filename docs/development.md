@@ -451,11 +451,11 @@ that falls back to `index.html` for unknown paths; the production container in
 
 ## Documentation website
 
-The project website publishes the user-facing guides in `docs/`, the decisions in `docs/adr/`, and
-`GLOSSARY.md`. `bun run docs:sync` regenerates the Starlight content from those files, and both
-`bun run website:dev` and `bun run website:build` run it first. Keep the source in `docs/` and
-`GLOSSARY.md`; do not edit the generated files under `website/src/content/docs/`. `docs/agents/` is
-agent-facing and is not published.
+The project website publishes the user-facing guides in `docs/` and `GLOSSARY.md`. `bun run
+docs:sync` regenerates the Starlight content from those files, and both `bun run website:dev` and
+`bun run website:build` run it first. Keep the source in `docs/` and `GLOSSARY.md`; do not edit the
+generated files under `website/src/content/docs/`. `docs/agents/` is agent-facing and is not
+published, and the ADRs in `docs/adr/` stay in the repository rather than on the website.
 
 The sync derives each page title from its H1, rewrites relative `.md` links to site routes, and
 validates cross-document links and anchors. A broken link fails the website build.

@@ -79,10 +79,11 @@ The docs site in [`website/`](website/) is an Astro Starlight app managed by the
 workspace. Preview it with `bun run website:dev`, build it with `bun run website:build`, and
 preview the static output with `bun run website:preview`.
 
-The guides and ADRs on the site are generated at build time from [`docs/`](docs/) and
+The guides on the site are generated at build time from [`docs/`](docs/) and
 [`GLOSSARY.md`](GLOSSARY.md) by `bun run docs:sync`. Those files stay the single source of truth:
 edit them in place rather than adding Markdown under `website/src/content/docs/`. The sync also
-checks cross-document links (including anchors), so a broken link fails the website build.
+checks cross-document links (including anchors), so a broken link fails the website build. ADRs
+remain in [`docs/adr/`](docs/adr/) but are not published on the site.
 
 The deploy workflow sets `SITE_URL` and `SITE_BASE` from GitHub Pages, so a custom domain only
 needs to be configured in the repository's Pages settings. To build for a different origin
