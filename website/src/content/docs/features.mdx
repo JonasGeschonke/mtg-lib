@@ -1,0 +1,27 @@
+---
+title: Features
+description: Compare what MTG Library can do, with screenshots from a demo instance.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import FeatureComparison from '../../components/FeatureComparison.astro';
+import FeatureDetails from '../../components/FeatureDetails.astro';
+
+MTG Library covers the whole path from a shelf of cards to a playable Commander deck: copy-level
+Collection, a local catalog, a physical Location tree, deck planning, imports, loans, accounts,
+and a deployment story that works on a home server or in the cloud.
+
+<Aside type="note" title="Screenshots are generated, not hand-managed">
+  Every screenshot below was captured from a disposable local instance with deterministic demo data.
+  Run `bun run screenshots` to regenerate them. The command seeds the database, builds the app,
+  signs in as the demo Administrator, and writes stable file names under
+  `website/public/screenshots/`.
+</Aside>
+
+## At a glance
+
+<FeatureComparison />
+
+## The capabilities in detail
+
+<FeatureDetails />

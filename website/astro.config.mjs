@@ -28,8 +28,11 @@ export default defineConfig({
       ],
       sidebar: [
         {
-          label: 'Getting started',
-          items: [{ label: 'Quick start', slug: 'getting-started' }],
+          label: 'Start here',
+          items: [
+            { label: 'Quick start', slug: 'getting-started' },
+            { label: 'Features', slug: 'features' },
+          ],
         },
         {
           label: 'Deployment',

@@ -89,6 +89,11 @@ The deploy workflow sets `SITE_URL` and `SITE_BASE` from GitHub Pages, so a cust
 needs to be configured in the repository's Pages settings. To build for a different origin
 locally, override those environment variables (for example `SITE_BASE=/`).
 
+The feature screenshots are generated from a disposable local instance and committed, so building
+the site needs neither a running app nor Supabase. Maintainers regenerate them with
+`bun run screenshots`; see
+[Feature screenshots](docs/development.md#feature-screenshots) for the workflow.
+
 ## Deploy
 
 | Target                         | Guide                                        |

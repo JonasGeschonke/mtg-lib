@@ -1,0 +1,46 @@
+---
+import { FEATURES } from '../data/features';
+import { assetPath, siteHref } from '../lib/site';
+---
+
+<div class="feature-tour">
+  {
+    FEATURES.map((feature, index) => (
+      <section class:list={['feature-tour__item', { 'feature-tour__item--reverse': index % 2 === 1 }]}>
+        <figure class="feature-tour__media">
+          {feature.screenshots.map((screenshot, screenshotIndex) => (
+            <img
+              src={assetPath(screenshot.file)}
+              alt={screenshot.alt}
+              loading={index === 0 && screenshotIndex === 0 ? 'eager' : 'lazy'}
+              decoding="async"
+              class:list={[
+                'feature-tour__image',
+                { 'feature-tour__image--secondary': screenshotIndex > 0 },
+              ]}
+            />
+          ))}
+        </figure>
+
+        <div class="feature-tour__body">
+          <p class="feature-tour__eyebrow">{String(index + 1).padStart(2, '0')} · {feature.title}</p>
+          <h2 class="feature-tour__title">{feature.summary}</h2>
+          <p class="feature-tour__description">{feature.description}</p>
+          <ul class="feature-tour__highlights">
+            {feature.highlights.map((highlight) => (
+              <li>{highlight}</li>
+            ))}
+          </ul>
+          <p class="feature-tour__links">
+            {feature.docs.map((doc, docIndex) => (
+              <>
+                {docIndex > 0 && <span aria-hidden="true"> · </span>}
+                <a href={siteHref(doc.href)}>{doc.label}</a>
+              </>
+            ))}
+          </p>
+        </div>
+      </section>
+    ))
+  }
+</div>
