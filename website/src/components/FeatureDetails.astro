@@ -1,0 +1,36 @@
+---
+import { FEATURES } from '../data/features';
+import { assetPath, siteHref } from '../lib/site';
+---
+
+<div class="feature-details">
+  {
+    FEATURES.map((feature) => (
+      <section class="feature-detail" id={feature.id}>
+        <div class="feature-detail__copy">
+          <p class="feature-detail__eyebrow">{feature.title}</p>
+          <h2>{feature.summary}</h2>
+          <p>{feature.description}</p>
+          <ul>
+            {feature.highlights.map((highlight) => (
+              <li>{highlight}</li>
+            ))}
+          </ul>
+          <p class="feature-detail__links">
+            {feature.docs.map((doc, index) => (
+              <>
+                {index > 0 && <span aria-hidden="true"> · </span>}
+                <a href={siteHref(doc.href)}>{doc.label}</a>
+              </>
+            ))}
+          </p>
+        </div>
+        <div class="feature-detail__media">
+          {feature.screenshots.map((screenshot) => (
+            <img src={assetPath(screenshot.file)} alt={screenshot.alt} loading="lazy" decoding="async" />
+          ))}
+        </div>
+      </section>
+    ))
+  }
+</div>

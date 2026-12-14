@@ -435,6 +435,42 @@ bun run test:sync        # rate limit, normalizer, JSONL resume, idempotent sync
 `supabase/tests/database/catalog_sync.test.sql` proves the upsert is idempotent and that only the
 service role can write the catalog.
 
+## Feature screenshots
+
+The website's home page and `/features/` page show committed screenshots of the running app. They
+are reproducible from a seeded disposable instance:
+
+```bash
+bunx playwright install chromium        # once per machine
+bunx supabase@3 start                  # a disposable local stack
+bunx supabase@3 db reset               # optional: prove the seed from an empty database
+bun run screenshots
+```
+
+The command fails loudly if Supabase, Playwright, the seed, the app build, an image, or the demo
+sign-in is unavailable. It:
+
+1. seeds deterministic demo data with `bun run seed:demo` (fixed UUIDs, fictional `.invalid`
+   accounts, and the curated Scryfall fixture in `scripts/fixtures/demo-catalog.jsonl`);
+2. builds the Angular app and serves it with a demo `config.json` from a small Bun server;
+3. signs in as the demo Administrator and captures one PNG per page in
+   `scripts/lib/screenshot-specs.ts`;
+4. writes stable file names to `website/public/screenshots/`.
+
+The capture uses a fixed viewport, the light theme, reduced motion, frozen theme storage, and a
+fixed `last_sign_in_at` for the demo Administrator. Repeating it produces the same images apart
+from occasional one-pixel antialiasing. Commit the regenerated PNGs with the website change.
+
+Optional flags: `--skip-seed` reuses existing demo data, `--skip-build` reuses
+`dist/mtg-lib/browser/`, and `--app-url <url>` captures an already-running instance (it skips the
+build and preview server but still seeds unless `--skip-seed` is passed). `--out <dir>` writes
+elsewhere.
+
+The deployment diagram at `website/public/screenshots/deployment-targets.svg` is hand-authored
+documentation rather than an app screenshot. `bun test scripts` checks that every manifest entry
+has alt text, a screenshot, and a documentation link, that every app screenshot has a capture
+specification, and that the committed captures are valid PNGs.
+
 ## Checks
 
 ```bash

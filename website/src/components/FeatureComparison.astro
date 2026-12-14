@@ -1,0 +1,34 @@
+---
+import { FEATURES } from '../data/features';
+import { siteHref } from '../lib/site';
+---
+
+<div class="feature-table-wrap">
+  <table class="feature-table">
+    <thead>
+      <tr>
+        <th scope="col">Capability</th>
+        <th scope="col">What you get</th>
+        <th scope="col">Documentation</th>
+      </tr>
+    </thead>
+    <tbody>
+      {
+        FEATURES.map((feature) => {
+          const primaryDoc = feature.docs[feature.docs.length - 1];
+          return (
+            <tr>
+              <th scope="row">
+                <a href={`#${feature.id}`}>{feature.title}</a>
+              </th>
+              <td>{feature.summary}</td>
+              <td>
+                <a href={siteHref(primaryDoc.href)}>{primaryDoc.label}</a>
+              </td>
+            </tr>
+          );
+        })
+      }
+    </tbody>
+  </table>
+</div>
