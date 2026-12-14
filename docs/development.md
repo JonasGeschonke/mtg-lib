@@ -457,7 +457,7 @@ sign-in is unavailable. It:
    `scripts/lib/screenshot-specs.ts`;
 4. writes stable file names to `website/public/screenshots/`.
 
-The capture uses a fixed viewport, the light theme, reduced motion, frozen theme storage, and a
+The capture uses a fixed viewport, the dark theme, reduced motion, frozen theme storage, and a
 fixed `last_sign_in_at` for the demo Administrator. Repeating it produces the same images apart
 from occasional one-pixel antialiasing. Commit the regenerated PNGs with the website change.
 

@@ -203,7 +203,7 @@ async function settle(page: Page, ready: Locator): Promise<void> {
 
 async function applyDeterministicChrome(page: Page): Promise<void> {
   await page.addInitScript((themeKey) => {
-    localStorage.setItem(themeKey, 'light');
+    localStorage.setItem(themeKey, 'dark');
     const injectStyles = () => {
       const style = document.createElement('style');
       style.textContent = `
@@ -343,7 +343,7 @@ async function main(): Promise<void> {
     const context = await browser.newContext({
       viewport: VIEWPORT,
       deviceScaleFactor: 1,
-      colorScheme: 'light',
+      colorScheme: 'dark',
       reducedMotion: 'reduce',
       locale: 'en-US',
       timezoneId: 'UTC',
