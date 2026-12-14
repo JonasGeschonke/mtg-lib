@@ -1,4 +1,4 @@
-# MTG Library
+# Glossary
 
 A self-hosted library for tracking physical Magic: The Gathering cards and building decks from them.
 

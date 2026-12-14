@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro build",
+    "dev": "bun run --cwd .. docs:sync && astro dev",
+    "build": "bun run --cwd .. docs:sync && astro build",
     "preview": "astro preview"
   },
   "dependencies": {

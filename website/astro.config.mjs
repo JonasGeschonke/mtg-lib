@@ -17,6 +17,8 @@ export default defineConfig({
       title: 'MTG Library',
       description: 'A self-hosted library for Magic: The Gathering.',
       customCss: ['./src/styles/custom.css'],
+      // Starlight provides Pagefind search, Expressive Code syntax highlighting,
+      // and code-copy buttons by default. Generated guides are indexed.
       social: [
         {
           icon: 'github',
@@ -28,17 +30,46 @@ export default defineConfig({
         {
           label: 'Start here',
           items: [
-            { label: 'Getting started', slug: 'getting-started' },
+            { label: 'Quick start', slug: 'getting-started' },
             { label: 'Features', slug: 'features' },
           ],
         },
         {
-          label: 'Self-hosting',
-          items: [{ label: 'Deployment overview', slug: 'self-hosting' }],
+          label: 'Deployment',
+          items: [
+            { label: 'Deployment overview', slug: 'deployment' },
+            { label: 'Self-hosted Supabase', slug: 'self-hosted' },
+            { label: 'TrueNAS and home servers', slug: 'truenas' },
+            { label: 'Supabase Cloud', slug: 'cloud' },
+          ],
+        },
+        {
+          label: 'Operations',
+          items: [
+            { label: 'Accounts and authentication', slug: 'auth' },
+            { label: 'Future work', slug: 'future-work' },
+          ],
+        },
+        {
+          label: 'Development',
+          items: [
+            { label: 'Development guide', slug: 'development' },
+            { label: 'Error presentation', slug: 'error-presentation' },
+          ],
+        },
+        {
+          label: 'Reference',
+          items: [{ label: 'Glossary', slug: 'glossary' }],
         },
       ],
       editLink: {
-        baseUrl: 'https://github.com/JonasGeschonke/mtg-lib/edit/master/website/',
+        baseUrl: 'https://github.com/JonasGeschonke/mtg-lib/edit/main/website/',
+      },
+      expressiveCode: {
+        shiki: {
+          // Shiki has no bundled cron grammar; shell highlighting is the closest match.
+          langAlias: { cron: 'bash' },
+        },
       },
     }),
   ],

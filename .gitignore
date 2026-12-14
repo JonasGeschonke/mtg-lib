@@ -7,6 +7,9 @@
 /bazel-out
 /website/dist
 /website/.astro
+# Generated from docs/ and GLOSSARY.md by `bun run docs:sync`
+/website/src/content/docs/*.md
+/website/src/content/docs/adr/
 
 # Node
 /node_modules
