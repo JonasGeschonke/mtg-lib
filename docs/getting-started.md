@@ -4,6 +4,10 @@ MTG Library is a self-hosted inventory and deck-building app for Magic: The Gath
 track of individual Card Copies, the Locations they live in, and the Decks you build from what you
 own.
 
+To go from a fresh checkout to a running, signed-in instance with copy-paste commands, start with
+the [fast setup guide](fast-setup.md). The rest of this page covers requirements, the development
+workflow, and how the deployment targets differ.
+
 ## Requirements
 
 - Bun 1.3

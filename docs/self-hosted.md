@@ -14,6 +14,7 @@ designed for a home server and does not include Storage, Realtime, Analytics, or
 - A Linux host with Docker Engine and Docker Compose v2, 4 GB RAM minimum (8 GB recommended), 40 GB
   disk, and a LAN address reserved by DHCP.
 - Bun 1.3 on the host for bootstrap, catalog sync, and the smoke test (`bun --version`).
+- OpenSSL, plus Node 16+ or Docker, for the Supabase key-generation scripts.
 - Git, and a stable LAN hostname as described in [Deployment](deployment.md#lan-hostname-and-dhcp).
 - A trusted LAN. Do not expose the app or Supabase to the internet.
 
@@ -39,13 +40,14 @@ mkdir -p /srv/supabase
 cp -rf /srv/supabase-src/docker/. /srv/supabase
 cd /srv/supabase
 cp .env.example .env
-sh utils/generate-keys.sh
-sh utils/add-new-auth-keys.sh
+sh utils/generate-keys.sh --update-env
+sh utils/add-new-auth-keys.sh --update-env
 ```
 
 `generate-keys.sh` writes random database, JWT, and service secrets. `add-new-auth-keys.sh` adds the
-asymmetric key pair and the publishable/secret API keys. Review `.env` before starting; the
-reference stack's placeholder values must all be replaced.
+asymmetric key pair and the publishable/secret API keys. Pass `--update-env` to both so they edit
+`.env`; without it they only print the values. Review `.env` before starting; the reference stack's
+placeholder values must all be replaced.
 
 ## 2. Configure Supabase for the LAN
 
