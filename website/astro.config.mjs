@@ -30,6 +30,7 @@ export default defineConfig({
         {
           label: 'Start here',
           items: [
+            { label: 'Fast setup', slug: 'fast-setup' },
             { label: 'Quick start', slug: 'getting-started' },
             { label: 'Features', slug: 'features' },
           ],

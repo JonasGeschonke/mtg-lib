@@ -21,6 +21,11 @@
 The project website lives at <https://jonasgeschonke.github.io/mtg-lib/>. It is built from
 [`website/`](website/) with Astro Starlight and deployed to GitHub Pages on every merge to `master`.
 
+> [!TIP]
+> **New here?** The [fast setup guide](https://jonasgeschonke.github.io/mtg-lib/fast-setup/) takes a
+> fresh checkout to a signed-in instance with copy-paste commands. It is the shortest reliable path
+> if you want to run the app rather than change it.
+
 ## Features
 
 |                               |                                                                                                                                                                      |
@@ -47,6 +52,10 @@ The project website lives at <https://jonasgeschonke.github.io/mtg-lib/>. It is 
 > project task. Do not add or commit a `package-lock.json`.
 
 ## Quick start
+
+This is the developer path; see the
+[fast setup guide](https://jonasgeschonke.github.io/mtg-lib/fast-setup/) for the full operator path
+with the reference Compose stack.
 
 ```bash
 bun install
@@ -107,6 +116,7 @@ the site needs neither a running app nor Supabase. Maintainers regenerate them w
 
 | Guide                                                      | Covers                                                               |
 | :--------------------------------------------------------- | :------------------------------------------------------------------- |
+| [`docs/fast-setup.md`](docs/fast-setup.md)                 | Fastest path from a fresh checkout to a signed-in instance           |
 | [`docs/getting-started.md`](docs/getting-started.md)       | Requirements, quick start, and choosing a deployment                 |
 | [`docs/development.md`](docs/development.md)               | Local setup, runtime configuration, and project layout               |
 | [`docs/auth.md`](docs/auth.md)                             | Email/password accounts, first-Administrator bootstrap, and recovery |
